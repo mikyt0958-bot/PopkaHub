@@ -1,5 +1,5 @@
--- [[ POPKAHUB - VAGRANT SURVIVAL EDITION ]] --
--- [VERSION 1.5 - RELEASE & PREMIUM SELECTION UPDATE] LocalScript
+-- [[ POPKAHUB - VAGRANT SURVIVAL ULTIMATE EDITION ]] --
+-- [VERSION 1.7 - ADVANCED VISUALS & VAGRANT UPDATE] LocalScript
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -24,16 +24,23 @@ local Settings = {
     ESP = false,
     ESPDistance = 800,
     ESPWeapon = true,
+    ESPUserTag = true,
+    ESPItem = false,
+    ESPNPC = false,
     ESPGlow = true,
     ESPBox = false,
     ESPHeadDot = false,
     ESPTracerLines = false,
+    ESPHealthBar = false,
+    RainbowESP = false,
+    AutoLoot = false,
     CustomCrosshair = false,
     RainbowUI = false,
     CameraFOV = 70,
     Fullbright = false,
     NightMode = false,
     InfJump = false,
+    WalkSpeed = 16,
     NoRecoil = false,
     Fly = false,
     FlySpeed = 3,
@@ -83,61 +90,97 @@ local function IsVisible(targetPart)
     return result.Instance:IsDescendantOf(targetPart.Parent)
 end
 
--- Очистка FX
+-- Полный вырез всех эффектов и листвы Vagrant Survival (No Effects)
 local function PurgeEffects()
     pcall(function()
         if workspace:FindFirstChildOfClass("Terrain") then
             workspace.Terrain.Decoration = not Settings.NoEffects
         end
     end)
-    for _, v in ipairs(workspace:GetDescendants()) do
+    
+    local function HandleEffect(v)
         if Settings.NoEffects then
-            if v:IsA("ParticleEmitter") or v:IsA("Beam") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Sparkles") or v:IsA("Fire") or v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Clouds") then
+            if v:IsA("ParticleEmitter") or v:IsA("Beam") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Sparkles") or v:IsA("Fire") or v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Clouds") or v:IsA("SunRaysEffect") or v:IsA("BlurEffect") or v:IsA("ColorCorrectionEffect") or v:IsA("DepthOfFieldEffect") or v:IsA("BloomEffect") then
+                if not v:FindFirstChild("PopkaOrigEnabled") then
+                    local orig = Instance.new("BoolValue")
+                    orig.Name = "PopkaOrigEnabled"
+                    orig.Value = v.Enabled
+                    orig.Parent = v
+                end
                 v.Enabled = false
-            elseif v:IsA("MeshPart") and (v.Name:lower():find("grass") or v.Name:lower():find("bush") or v.Name:lower():find("tree") or v.Name:lower():find("leaf") or v.Name:lower():find("foliage")) then
-                v.Transparency = 1
+            elseif v:IsA("MeshPart") or v:IsA("BasePart") then
+                local name = v.Name:lower()
+                if name:find("grass") or name:find("bush") or name:find("tree") or name:find("leaf") or name:find("foliage") or name:find("shrub") or name:find("branch") or name:find("weed") or name:find("detail") then
+                    if not v:FindFirstChild("PopkaOrigTrans") then
+                        local orig = Instance.new("NumberValue")
+                        orig.Name = "PopkaOrigTrans"
+                        orig.Value = v.Transparency
+                        orig.Parent = v
+                    end
+                    v.Transparency = 1
+                end
+            end
+        else
+            if v:FindFirstChild("PopkaOrigEnabled") then
+                v.Enabled = v.PopkaOrigEnabled.Value
+                v.PopkaOrigEnabled:Destroy()
+            elseif v:FindFirstChild("PopkaOrigTrans") then
+                v.Transparency = v.PopkaOrigTrans.Value
+                v.PopkaOrigTrans:Destroy()
             end
         end
     end
+
+    for _, v in ipairs(workspace:GetDescendants()) do HandleEffect(v) end
+    for _, v in ipairs(Lighting:GetDescendants()) do HandleEffect(v) end
 end
 
--- Значок PopkaHub
+-- Значок PopkaHub над головой
 local function ApplyUserBadge(char)
     if not char then return end
     local head = char:FindFirstChild("Head")
-    if head and not head:FindFirstChild("PopkaBadge") then
-        local badge = Instance.new("BillboardGui")
-        badge.Name = "PopkaBadge"
-        badge.Size = UDim2.new(0, 160, 0, 35)
-        badge.StudsOffset = Vector3.new(0, 3, 0)
-        badge.AlwaysOnTop = true
-        badge.Adornee = head
+    if head then
+        local badge = head:FindFirstChild("PopkaBadge")
+        if not badge then
+            badge = Instance.new("BillboardGui")
+            badge.Name = "PopkaBadge"
+            badge.Size = UDim2.new(0, 170, 0, 35)
+            badge.StudsOffset = Vector3.new(0, 3, 0)
+            badge.AlwaysOnTop = true
+            badge.Adornee = head
 
-        local icon = Instance.new("ImageLabel")
-        icon.Size = UDim2.new(0, 18, 0, 18)
-        icon.Position = UDim2.new(0, 5, 0.5, -9)
-        icon.Image = "rbxassetid://6034287525"
-        icon.BackgroundTransparency = 1
-        icon.Parent = badge
+            local icon = Instance.new("ImageLabel")
+            icon.Size = UDim2.new(0, 18, 0, 18)
+            icon.Position = UDim2.new(0, 5, 0.5, -9)
+            icon.Image = "rbxassetid://6034287525"
+            icon.BackgroundTransparency = 1
+            icon.Parent = badge
 
-        local label = Instance.new("TextLabel")
-        label.Size = UDim2.new(1, -25, 1, 0)
-        label.Position = UDim2.new(0, 25, 0, 0)
-        label.Text = IsPremium and "PopkaHub Premium" or "PopkaHub User"
-        label.TextColor3 = Settings.UIColor
-        label.TextSize = 12
-        label.Font = Enum.Font.GothamBold
-        label.BackgroundTransparency = 1
-        label.TextXAlignment = Enum.TextXAlignment.Left
-        label.Parent = badge
+            local label = Instance.new("TextLabel")
+            label.Name = "BadgeText"
+            label.Size = UDim2.new(1, -25, 1, 0)
+            label.Position = UDim2.new(0, 25, 0, 0)
+            label.TextColor3 = Settings.UIColor
+            label.TextSize = 11
+            label.Font = Enum.Font.GothamBold
+            label.BackgroundTransparency = 1
+            label.TextXAlignment = Enum.TextXAlignment.Left
+            label.Parent = badge
 
-        badge.Parent = head
+            badge.Parent = head
+        end
+        
+        local bLabel = badge:FindFirstChild("BadgeText")
+        if bLabel then
+            bLabel.Text = IsPremium and "PopkaHub Premium" or "PopkaHub Release"
+            bLabel.TextColor3 = Settings.UIColor
+        end
     end
 end
 
 -- GUI Init
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PopkaHubGui_V5"
+ScreenGui.Name = "PopkaHubGui_V7"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
@@ -158,7 +201,7 @@ IconUIStroke.Thickness = 1.5
 IconUIStroke.Parent = ToggleButton
 table.insert(ThemeElements.Strokes, IconUIStroke)
 
--- Окно выбора версии (Edition Selector)
+-- Окно выбора версии
 local EditionFrame = Instance.new("Frame")
 EditionFrame.Size = UDim2.new(0, 320, 0, 180)
 EditionFrame.Position = UDim2.new(0.5, -160, 0.5, -90)
@@ -315,7 +358,7 @@ table.insert(ThemeElements.Texts, Title)
 local VersionLabel = Instance.new("TextLabel")
 VersionLabel.Size = UDim2.new(0, 50, 1, 0)
 VersionLabel.Position = UDim2.new(1, -60, 0, 0)
-VersionLabel.Text = "[1.5]"
+VersionLabel.Text = "[1.7]"
 VersionLabel.TextColor3 = Color3.fromRGB(100, 100, 120)
 VersionLabel.BackgroundTransparency = 1
 VersionLabel.TextSize = 11
@@ -366,7 +409,7 @@ local function CreateTab(tabName)
     Page.Size = UDim2.new(1, -20, 1, -92)
     Page.Position = UDim2.new(0, 10, 0, 86)
     Page.BackgroundTransparency = 1
-    Page.CanvasSize = UDim2.new(0, 0, 0, 880)
+    Page.CanvasSize = UDim2.new(0, 0, 0, 950)
     Page.ScrollBarThickness = 3
     Page.ScrollBarImageColor3 = Settings.UIColor
     Page.Visible = false
@@ -608,7 +651,6 @@ local function CreateSlider(parent, name, settingKey, minVal, maxVal, step, call
     end)
 end
 
--- Показ палитры цветов (ограничиваем для Release версии)
 local function CreateColorPresets(parent, name, settingKey)
     local Frame = Instance.new("Frame")
     local rowCount = IsPremium and 2 or 1
@@ -670,7 +712,7 @@ local function CreateColorPresets(parent, name, settingKey)
     end
 end
 
--- Заполнение функционала в зависимости от версии
+-- Постройка UI элементов
 local function BuildMenuUI()
     -- Combat Page
     local AimSub = CreateExpandableSection(CombatPage, "Aimbot Master Switch", "Aimbot")
@@ -685,25 +727,37 @@ local function BuildMenuUI()
 
     -- Movement Page
     if IsPremium then
-        local FlySub = CreateExpandableSection(MovementPage, "Fly Hack", "Fly")
+        local FlySub = CreateExpandableSection(MovementPage, "Fly Hack (Premium Only)", "Fly")
         CreateSlider(FlySub, "Fly Velocity Speed", "FlySpeed", 1, 10, 1)
+        CreateSlider(MovementPage, "Speed Hack (WalkSpeed - Premium)", "WalkSpeed", 16, 60, 1, function(val)
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+                LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = val
+            end
+        end)
     end
     CreateToggle(MovementPage, "Infinite Jump", "InfJump")
 
-    -- Visual Page
-    local ESPSub = CreateExpandableSection(VisualPage, "Player ESP System", "ESP")
+    -- Visual Page (Расширенные Визуалы)
+    local ESPSub = CreateExpandableSection(VisualPage, "Player ESP Master System", "ESP")
+    CreateToggle(ESPSub, "Show PopkaHub User Status & Edition", "ESPUserTag")
     CreateToggle(ESPSub, "Show Held Weapon (Vagrant Survival)", "ESPWeapon")
     CreateToggle(ESPSub, "2D Bounding Box ESP", "ESPBox")
+    CreateToggle(ESPSub, "Health Bar Overlay", "ESPHealthBar")
     CreateToggle(ESPSub, "Head Target Dot", "ESPHeadDot")
     CreateToggle(ESPSub, "Glow Highlight (Chams)", "ESPGlow")
     CreateToggle(ESPSub, "Bottom Snapline Tracers", "ESPTracerLines")
+    CreateToggle(ESPSub, "Chroma Rainbow ESP Colors", "RainbowESP")
 
-    -- Ограничение дистанции ESP в зависимости от версии (100-800 в Release, 100-5000 в Premium)
+    -- Спец-ESP и Функции для Vagrant Survival
+    local VagrantSub = CreateExpandableSection(VisualPage, "Vagrant Survival Specific ESP", "ESPItem")
+    CreateToggle(VagrantSub, "Vagrant Wild Animals & Mutants ESP", "ESPNPC")
+    CreateToggle(VagrantSub, "Vagrant Auto Pickup Loot (Radius)", "AutoLoot")
+
     local maxEspDist = IsPremium and 5000 or 800
     CreateSlider(ESPSub, "Render Distance", "ESPDistance", 100, maxEspDist, 50)
-    CreateColorPresets(ESPSub, "ESP Color", "ESPColor")
+    CreateColorPresets(ESPSub, "ESP Base Accent Color", "ESPColor")
 
-    local VisualsSub = CreateExpandableSection(VisualPage, "Custom Visual Effects", "CustomCrosshair")
+    local VisualsSub = CreateExpandableSection(VisualPage, "Custom Visual Crosshair & FOV", "CustomCrosshair")
     CreateColorPresets(VisualsSub, "Crosshair Accent Color", "CrosshairColor")
 
     CreateSlider(VisualPage, "Camera Field of View", "CameraFOV", 50, 120, 1, function(val)
@@ -734,7 +788,7 @@ local function BuildMenuUI()
 
     CreateToggle(VisualPage, "Fullbright Daylight", "Fullbright", function() UpdateLighting() end)
     CreateToggle(VisualPage, "Night Mode Ambiance", "NightMode", function() UpdateLighting() end)
-    CreateToggle(VisualPage, "Disable FX & Foliage (FPS Boost)", "NoEffects", function() PurgeEffects() end)
+    CreateToggle(VisualPage, "Disable FX, Foliage & World Atmosphere (No Effects)", "NoEffects", function() PurgeEffects() end)
 
     -- Settings Page
     if IsPremium then
@@ -747,6 +801,7 @@ end
 -- Выбор PopkaHub Release
 ReleaseBtn.MouseButton1Click:Connect(function()
     IsPremium = false
+    Settings.WalkSpeed = 16
     Settings.ESPDistance = math.min(Settings.ESPDistance, 800)
     Title.Text = "POPKAHUB  ✦  RELEASE"
     EditionFrame.Visible = false
@@ -808,11 +863,12 @@ local function AddChangelogItem(ver, date, items)
     end
 end
 
-AddChangelogItem("1.5", "August 2026", {
-    "Added PopkaHub Release & Premium edition selector",
-    "Release version is free (no key required, ESP dist 100-800)",
-    "Premium key updated to PopkaHubPrem",
-    "Optimized Vagrant Survival active weapon/item ESP detection"
+AddChangelogItem("1.7", "August 2026", {
+    "Removed WalkSpeed from Release (Premium exclusive)",
+    "Added Vagrant Survival Wild Animals & NPC ESP",
+    "Added Vagrant Survival Auto Loot Pickup",
+    "Added Rainbow ESP & HealthBar Overlay visuals",
+    "Completely revamped NoEffects to purge all Vagrant atmosphere, leaves & fog"
 })
 
 -- Система конфигов
@@ -1028,7 +1084,8 @@ CrosshairVertical.Visible = false
 local DrawingCache = {
     Boxes = {},
     Tracers = {},
-    HeadDots = {}
+    HeadDots = {},
+    HealthBars = {}
 }
 
 local function GetDrawing(cacheTable, key, drawingType)
@@ -1041,32 +1098,147 @@ end
 -- Вспомогательная функция определения оружия в Vagrant Survival
 local function GetVagrantWeapon(char)
     if not char then return "Bare Hands" end
-    
-    -- 1. Стандартный поиск экипированного Tool
     local tool = char:FindFirstChildOfClass("Tool")
     if tool then return tool.Name end
-
-    -- 2. Специфичный поиск для кастомного инвентаря Vagrant Survival
     for _, item in ipairs(char:GetChildren()) do
         if item:IsA("Model") and (item:FindFirstChild("Handle") or item:FindFirstChild("Muzzle") or item:FindFirstChild("Gun") or item.Name:lower():find("weapon") or item.Name:lower():find("gun")) then
             return item.Name
         end
     end
-    
     return "Bare Hands"
 end
 
+-- Vagrant Survival Resource & Item ESP & AutoLoot System
+local ItemCache = {}
+local NPCCache = {}
+
+local function UpdateVagrantItemESP(localHRP)
+    if not Settings.ESPItem and not Settings.AutoLoot then
+        for _, gui in pairs(ItemCache) do gui:Destroy() end
+        table.clear(ItemCache)
+        return
+    end
+
+    for _, v in ipairs(workspace:GetDescendants()) do
+        local nameLower = v.Name:lower()
+        if (v:IsA("Model") or v:IsA("BasePart")) and (nameLower:find("crate") or nameLower:find("chest") or nameLower:find("dropped") or nameLower:find("ore") or nameLower:find("supply") or nameLower:find("resource") or nameLower:find("scrap") or nameLower:find("item")) then
+            local part = v:IsA("BasePart") and v or (v:FindFirstChild("Handle") or v.PrimaryPart or v:FindFirstChildOfClass("BasePart"))
+            if part and localHRP then
+                local dist = math.floor((localHRP.Position - part.Position).Magnitude)
+                
+                -- Auto Pickup для Vagrant Survival
+                if Settings.AutoLoot and dist <= 14 then
+                    local prompt = v:FindFirstChildOfClass("ProximityPrompt") or part:FindFirstChildOfClass("ProximityPrompt")
+                    if prompt then
+                        fireproximityprompt(prompt)
+                    end
+                end
+
+                if Settings.ESPItem and dist <= Settings.ESPDistance then
+                    if not ItemCache[v] then
+                        local gui = Instance.new("BillboardGui")
+                        gui.Name = "PopkaItemESP"
+                        gui.AlwaysOnTop = true
+                        gui.Size = UDim2.new(0, 150, 0, 30)
+                        gui.StudsOffset = Vector3.new(0, 1.5, 0)
+                        gui.Adornee = part
+
+                        local txt = Instance.new("TextLabel")
+                        txt.Size = UDim2.new(1, 0, 1, 0)
+                        txt.BackgroundTransparency = 1
+                        txt.TextColor3 = Color3.fromRGB(255, 215, 0)
+                        txt.TextStrokeTransparency = 0.3
+                        txt.TextSize = 10
+                        txt.Font = Enum.Font.GothamBold
+                        txt.Parent = gui
+                        gui.Parent = part
+                        ItemCache[v] = gui
+                    end
+
+                    local label = ItemCache[v]:FindFirstChildOfClass("TextLabel")
+                    if label then
+                        label.Text = string.format("📦 %s [%dm]", v.Name, dist)
+                    end
+                elseif ItemCache[v] then
+                    ItemCache[v]:Destroy()
+                    ItemCache[v] = nil
+                end
+            end
+        end
+    end
+end
+
+-- ESP Диких животных и мобов Vagrant Survival
+local function UpdateVagrantNPCESP(localHRP)
+    if not Settings.ESPNPC then
+        for _, gui in pairs(NPCCache) do gui:Destroy() end
+        table.clear(NPCCache)
+        return
+    end
+
+    for _, model in ipairs(workspace:GetChildren()) do
+        if model:IsA("Model") and model ~= LocalPlayer.Character and not Players:GetPlayerFromCharacter(model) then
+            local hum = model:FindFirstChildOfClass("Humanoid")
+            local hrp = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
+            if hum and hrp and hum.Health > 0 and localHRP then
+                local dist = math.floor((localHRP.Position - hrp.Position).Magnitude)
+                if dist <= Settings.ESPDistance then
+                    if not NPCCache[model] then
+                        local gui = Instance.new("BillboardGui")
+                        gui.Name = "PopkaNPCESP"
+                        gui.AlwaysOnTop = true
+                        gui.Size = UDim2.new(0, 150, 0, 30)
+                        gui.StudsOffset = Vector3.new(0, 2.5, 0)
+                        gui.Adornee = hrp
+
+                        local txt = Instance.new("TextLabel")
+                        txt.Size = UDim2.new(1, 0, 1, 0)
+                        txt.BackgroundTransparency = 1
+                        txt.TextColor3 = Color3.fromRGB(255, 80, 80)
+                        txt.TextStrokeTransparency = 0.3
+                        txt.TextSize = 10
+                        txt.Font = Enum.Font.GothamBold
+                        txt.Parent = gui
+                        gui.Parent = model
+                        NPCCache[model] = gui
+                    end
+
+                    local label = NPCCache[model]:FindFirstChildOfClass("TextLabel")
+                    if label then
+                        label.Text = string.format("🐾 %s [HP:%d | %dm]", model.Name, math.floor(hum.Health), dist)
+                    end
+                elseif NPCCache[model] then
+                    NPCCache[model]:Destroy()
+                    NPCCache[model] = nil
+                end
+            end
+        end
+    end
+end
+
 local hue = 0
+local espHue = 0
 
 -- RenderStepped Loop
 RunService.RenderStepped:Connect(function()
     UpdateFly()
     
+    -- Ограничение WalkSpeed: работа с ним разрешена только в Premium
+    if IsPremium and Settings.WalkSpeed > 16 and LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum.WalkSpeed = Settings.WalkSpeed end
+    end
+
     if IsPremium and Settings.RainbowUI then
         hue = (hue + 0.005) % 1
         local rainbowColor = Color3.fromHSV(hue, 0.8, 1)
         Settings.UIColor = rainbowColor
         UpdateUIColors()
+    end
+
+    if Settings.RainbowESP then
+        espHue = (espHue + 0.008) % 1
+        Settings.ESPColor = Color3.fromHSV(espHue, 0.9, 1)
     end
 
     if LocalPlayer.Character then
@@ -1075,6 +1247,9 @@ RunService.RenderStepped:Connect(function()
 
     local localChar = LocalPlayer.Character
     local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
+
+    UpdateVagrantItemESP(localHRP)
+    UpdateVagrantNPCESP(localHRP)
 
     -- Custom Crosshair
     if Settings.CustomCrosshair then
@@ -1139,19 +1314,22 @@ RunService.RenderStepped:Connect(function()
         FOVCircle.Visible = false
     end
 
-    -- ESP, Box, Tracers & HeadDot
+    -- ESP, Box, Tracers, HealthBar & HeadDot
     for _, player in ipairs(Players:GetPlayers()) do
         local boxKey = player.Name .. "_Box"
         local tracerKey = player.Name .. "_Tracer"
         local headDotKey = player.Name .. "_HeadDot"
+        local hpBarKey = player.Name .. "_HPBar"
 
         local boxDrawing = GetDrawing(DrawingCache.Boxes, boxKey, "Square")
         local tracerDrawing = GetDrawing(DrawingCache.Tracers, tracerKey, "Line")
         local headDotDrawing = GetDrawing(DrawingCache.HeadDots, headDotKey, "Circle")
+        local hpBarDrawing = GetDrawing(DrawingCache.HealthBars, hpBarKey, "Square")
 
         boxDrawing.Visible = false
         tracerDrawing.Visible = false
         headDotDrawing.Visible = false
+        hpBarDrawing.Visible = false
 
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
@@ -1165,14 +1343,26 @@ RunService.RenderStepped:Connect(function()
                 local highlight = char:FindFirstChild("PopkaGlow")
 
                 if Settings.ESP and distance <= Settings.ESPDistance and targetHum.Health > 0 then
-                    -- Определение оружия специально для Vagrant Survival
                     local weaponName = GetVagrantWeapon(char)
+
+                    local userTag = ""
+                    if Settings.ESPUserTag and head then
+                        local badge = head:FindFirstChild("PopkaBadge")
+                        if badge then
+                            local bText = badge:FindFirstChild("BadgeText")
+                            if bText then
+                                userTag = string.format("\n⭐ [%s]", bText.Text)
+                            else
+                                userTag = "\n⭐ [PopkaHub User]"
+                            end
+                        end
+                    end
 
                     if not espBillboard then
                         espBillboard = Instance.new("BillboardGui")
                         espBillboard.Name = "PopkaESP"
                         espBillboard.AlwaysOnTop = true
-                        espBillboard.Size = UDim2.new(0, 200, 0, 60)
+                        espBillboard.Size = UDim2.new(0, 200, 0, 75)
                         espBillboard.StudsOffset = Vector3.new(0, 3.2, 0)
                         espBillboard.Adornee = head or hrp
 
@@ -1190,7 +1380,7 @@ RunService.RenderStepped:Connect(function()
                     local label = espBillboard:FindFirstChild("ESPText")
                     if label then
                         label.TextColor3 = Settings.ESPColor
-                        local espInfo = string.format("%s\nHP: %d | %dm", player.Name, math.floor(targetHum.Health), distance)
+                        local espInfo = string.format("%s%s\nHP: %d | %dm", player.Name, userTag, math.floor(targetHum.Health), distance)
                         if Settings.ESPWeapon then
                             espInfo = espInfo .. string.format("\n🔫 [ %s ]", weaponName)
                         end
@@ -1213,21 +1403,30 @@ RunService.RenderStepped:Connect(function()
                         highlight.Enabled = false
                     end
 
-                    -- 2D Box
+                    -- 2D Box, HealthBar & Tracers
                     local hrpPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
                     if onScreen then
-                        if Settings.ESPBox then
-                            local headPos = Camera:WorldToViewportPoint(head and head.Position + Vector3.new(0, 0.5, 0) or hrp.Position + Vector3.new(0, 3, 0))
-                            local legPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
-                            local boxHeight = math.abs(headPos.Y - legPos.Y)
-                            local boxWidth = boxHeight * 0.65
+                        local headPos = Camera:WorldToViewportPoint(head and head.Position + Vector3.new(0, 0.5, 0) or hrp.Position + Vector3.new(0, 3, 0))
+                        local legPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
+                        local boxHeight = math.abs(headPos.Y - legPos.Y)
+                        local boxWidth = boxHeight * 0.65
 
+                        if Settings.ESPBox then
                             boxDrawing.Size = Vector2.new(boxWidth, boxHeight)
                             boxDrawing.Position = Vector2.new(hrpPos.X - boxWidth / 2, hrpPos.Y - boxHeight / 2)
                             boxDrawing.Color = Settings.ESPColor
                             boxDrawing.Thickness = 1.5
                             boxDrawing.Filled = false
                             boxDrawing.Visible = true
+                        end
+
+                        if Settings.ESPHealthBar then
+                            local hpPercent = math.clamp(targetHum.Health / targetHum.MaxHealth, 0, 1)
+                            hpBarDrawing.Size = Vector2.new(3, boxHeight * hpPercent)
+                            hpBarDrawing.Position = Vector2.new(hrpPos.X - boxWidth / 2 - 6, hrpPos.Y + boxHeight / 2 - (boxHeight * hpPercent))
+                            hpBarDrawing.Color = Color3.fromRGB(255 * (1 - hpPercent), 255 * hpPercent, 0)
+                            hpBarDrawing.Filled = true
+                            hpBarDrawing.Visible = true
                         end
 
                         -- Tracers
