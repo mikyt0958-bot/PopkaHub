@@ -1,5 +1,5 @@
 -- [[ POPKAHUB - VAGRANT SURVIVAL HVH & ULTIMATE FIX EDITION ]] --
--- [VERSION 2.4 - FIXED SILENT AIM, FLY, FOV & SEPARATE TRIGGERBOT]
+-- [VERSION 2.5 - FIXED SILENT AIM HOOK, SAFE SPEED HACK & ANTI-KICK]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -169,50 +169,64 @@ local function GetClosestTarget(maxFovLimit)
     return closestPart
 end
 
--- SILENT AIM HOOK (Безопасный перехват без блокировки управления)
-local rawmetatable = getrawmetatable and getrawmetatable(game)
-if rawmetatable and setreadonly then
-    local oldNamecall = rawmetatable.__namecall
-    local oldIndex = rawmetatable.__index
-    setreadonly(rawmetatable, false)
+-- SAFETIFIED SILENT AIM HOOK (Безопасный перехват рейкаста и мыши без вылетов)
+local function InitSilentAim()
+    local getrawmetatable = getrawmetatable or debug.getmetatable
+    local setreadonly = setreadonly or make_writeable or function() end
+    local checkcaller = checkcaller or function() return false end
 
-    rawmetatable.__namecall = newcclosure(function(self, ...)
-        local method = getnamecallmethod()
+    if not getrawmetatable then return end
+    local rawmt = getrawmetatable(game)
+    if not rawmt then return end
+
+    local oldNamecall = rawmt.__namecall
+    local oldIndex = rawmt.__index
+
+    setreadonly(rawmt, false)
+
+    rawmt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod and getnamecallmethod() or ""
         local args = {...}
 
         if IsPremium and Settings.SilentAim and not checkcaller() then
             local target = GetClosestTarget(Settings.AimbotFOV)
             if target then
-                if method == "Raycast" and args[1] and args[2] then
+                if (method == "Raycast" or method == "raycast") and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
                     args[2] = (target.Position - args[1]).Unit * args[2].Magnitude
                     return oldNamecall(self, unpack(args))
-                elseif method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
-                    if args[1] then
-                        local ray = args[1]
+                elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") and args[1] then
+                    local ray = args[1]
+                    if typeof(ray) == "Ray" then
                         args[1] = Ray.new(ray.Origin, (target.Position - ray.Origin).Unit * ray.Direction.Magnitude)
                         return oldNamecall(self, unpack(args))
                     end
                 end
             end
         end
+
         return oldNamecall(self, ...)
     end)
 
-    rawmetatable.__index = newcclosure(function(self, Index)
-        if IsPremium and Settings.SilentAim and not checkcaller() and self == Mouse then
-            local target = GetClosestTarget(Settings.AimbotFOV)
-            if target then
-                if Index == "Hit" then
-                    return CFrame.new(target.Position)
-                elseif Index == "Target" then
-                    return target
+    rawmt.__index = newcclosure(function(self, index)
+        if IsPremium and Settings.SilentAim and not checkcaller() then
+            if (self == Mouse or (typeof(self) == "Instance" and self:IsA("Mouse"))) then
+                local target = GetClosestTarget(Settings.AimbotFOV)
+                if target then
+                    if index == "Hit" or index == "hit" then
+                        return CFrame.new(target.Position)
+                    elseif index == "Target" or index == "target" then
+                        return target
+                    end
                 end
             end
         end
-        return oldIndex(self, Index)
+        return oldIndex(self, index)
     end)
-    setreadonly(rawmetatable, true)
+
+    setreadonly(rawmt, true)
 end
+
+pcall(InitSilentAim)
 
 -- Очистка эффектов
 local function PurgeEffects()
@@ -411,7 +425,7 @@ end
 
 -- GUI Setup
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PopkaHubGui_V24"
+ScreenGui.Name = "PopkaHubGui_V25"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
@@ -1148,13 +1162,11 @@ local function AddChangelogItem(ver, date, items)
     end
 end
 
-AddChangelogItem("2.4", "September 2026", {
-    "Fixed Silent Aim & restored full character walking/jumping controls",
-    "Separated Triggerbot into standalone section with custom delay",
-    "Fixed control freeze caused by Triggerbot thread lag",
-    "Replaced Fly with smooth BodyVelocity CFrame physics system",
-    "Fixed Anti-Aim and Spinbot control locks",
-    "Fixed FOV Circle rendering and dynamic scaling"
+AddChangelogItem("2.5", "September 2026", {
+    "Fixed Silent Aim hook metatable error and crash issue",
+    "Reworked SpeedHack to use deltaTime with step limit to bypass Anti-Kick",
+    "Restored stable character walking and jumping speed logic",
+    "Enhanced auto-loot and proximity prompt speed"
 })
 
 -- Конфиги
@@ -1517,7 +1529,7 @@ local function UpdateVagrantNPCESP(localHRP)
     end
 end
 
--- SEPARATE TRIGGERBOT LOOP (Не блокирует управление персонажем)
+-- SEPARATE TRIGGERBOT LOOP
 local triggerbotActive = false
 task.spawn(function()
     while task.wait(0.02) do
@@ -1556,7 +1568,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
     local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
     local hum = localChar and localChar:FindFirstChildOfClass("Humanoid")
 
-    -- Anti-Aim / Spinbot (Не ломает передвижение)
+    -- Anti-Aim / Spinbot
     if IsPremium and Settings.AntiAim and localHRP and hum then
         hum.AutoRotate = false
         if Settings.AntiAimMode == "Spinbot" then
@@ -1608,10 +1620,12 @@ RunService.RenderStepped:Connect(function(deltaTime)
         end
     end
 
-    -- SpeedHack >30 Bypass
+    -- SpeedHack Anti-Kick / Anti-Cheat Bypass (Дельта-тайм и плавная смена CFrame)
     if IsPremium and Settings.SpeedHack and localHRP and hum and hum.MoveDirection.Magnitude > 0 then
-        local moveSpeed = (Settings.CustomSpeed - 16) * 0.016
-        localHRP.CFrame = localHRP.CFrame + (hum.MoveDirection * moveSpeed)
+        local deltaFactor = math.clamp(deltaTime, 0.001, 0.05)
+        local extraSpeed = math.clamp(Settings.CustomSpeed - 16, 0, 45)
+        local step = hum.MoveDirection * (extraSpeed * deltaFactor)
+        localHRP.CFrame = localHRP.CFrame + step
     end
 
     if IsPremium and Settings.RainbowUI then
@@ -1681,7 +1695,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
         CrosshairVertical.Visible = false
     end
 
-    -- Dynamic FOV Circle Fix
+    -- Dynamic FOV Circle
     if Settings.ShowFOV then
         FOVCircle.Color = Settings.RainbowFOV and rainbowColor or Settings.FOVColor
         FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
