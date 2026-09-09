@@ -1,5 +1,5 @@
--- [[ POPKAHUB - VAGRANT SURVIVAL HVH & ULTIMATE EDITION ]] --
--- [VERSION 2.3 - FIXED & HVH UPDATE] LocalScript
+-- [[ POPKAHUB - VAGRANT SURVIVAL HVH & ULTIMATE FIX EDITION ]] --
+-- [VERSION 2.4 - FIXED SILENT AIM, FLY, FOV & SEPARATE TRIGGERBOT]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -8,7 +8,6 @@ local Lighting = game:GetService("Lighting")
 local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 local Mouse = LocalPlayer:GetMouse()
@@ -28,8 +27,11 @@ local Settings = {
     AimbotSmooth = 3,
     AimbotWallCheck = true,
     RainbowFOV = true,
-    Triggerbot = false,
     
+    -- Separate Triggerbot
+    Triggerbot = false,
+    TriggerbotDelay = 0.05,
+
     -- HvH & Rage
     Ragebot = false,
     AntiAim = false,
@@ -167,7 +169,52 @@ local function GetClosestTarget(maxFovLimit)
     return closestPart
 end
 
--- Полная очистка эффектов погоды и атмосферы (Vagrant Survival Weather & FX Purge)
+-- SILENT AIM HOOK (Безопасный перехват без блокировки управления)
+local rawmetatable = getrawmetatable and getrawmetatable(game)
+if rawmetatable and setreadonly then
+    local oldNamecall = rawmetatable.__namecall
+    local oldIndex = rawmetatable.__index
+    setreadonly(rawmetatable, false)
+
+    rawmetatable.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        local args = {...}
+
+        if IsPremium and Settings.SilentAim and not checkcaller() then
+            local target = GetClosestTarget(Settings.AimbotFOV)
+            if target then
+                if method == "Raycast" and args[1] and args[2] then
+                    args[2] = (target.Position - args[1]).Unit * args[2].Magnitude
+                    return oldNamecall(self, unpack(args))
+                elseif method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
+                    if args[1] then
+                        local ray = args[1]
+                        args[1] = Ray.new(ray.Origin, (target.Position - ray.Origin).Unit * ray.Direction.Magnitude)
+                        return oldNamecall(self, unpack(args))
+                    end
+                end
+            end
+        end
+        return oldNamecall(self, ...)
+    end)
+
+    rawmetatable.__index = newcclosure(function(self, Index)
+        if IsPremium and Settings.SilentAim and not checkcaller() and self == Mouse then
+            local target = GetClosestTarget(Settings.AimbotFOV)
+            if target then
+                if Index == "Hit" then
+                    return CFrame.new(target.Position)
+                elseif Index == "Target" then
+                    return target
+                end
+            end
+        end
+        return oldIndex(self, Index)
+    end)
+    setreadonly(rawmetatable, true)
+end
+
+-- Очистка эффектов
 local function PurgeEffects()
     pcall(function()
         if workspace:FindFirstChildOfClass("Terrain") then
@@ -177,7 +224,6 @@ local function PurgeEffects()
     
     local function HandleEffect(v)
         if Settings.NoEffects then
-            -- Эффекты погоды, дождя, снега и атмосферы
             if v:IsA("ParticleEmitter") or v:IsA("Beam") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Sparkles") or v:IsA("Fire") or v:IsA("PostEffect") or v:IsA("Atmosphere") or v:IsA("Clouds") or v:IsA("SunRaysEffect") or v:IsA("BlurEffect") or v:IsA("ColorCorrectionEffect") or v:IsA("DepthOfFieldEffect") or v:IsA("BloomEffect") then
                 if not v:FindFirstChild("PopkaOrigEnabled") then
                     local orig = Instance.new("BoolValue")
@@ -365,7 +411,7 @@ end
 
 -- GUI Setup
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PopkaHubGui_V23"
+ScreenGui.Name = "PopkaHubGui_V24"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
@@ -906,7 +952,6 @@ end
 
 -- Постройка меню
 local function BuildMenuUI()
-    -- Clear previous UI in pages
     for _, page in pairs(Pages) do
         for _, child in ipairs(page:GetChildren()) do
             if not child:IsA("UIListLayout") then child:Destroy() end
@@ -922,11 +967,14 @@ local function BuildMenuUI()
     CreateSlider(AimSub, "FOV Radius", "AimbotFOV", 20, 500, 5)
     CreateSlider(AimSub, "Max Distance", "AimbotDistance", 50, 2500, 50)
 
+    -- Separate Triggerbot Section
+    local TriggerSub = CreateExpandableSection(CombatPage, "Auto Triggerbot Master", "Triggerbot")
+    CreateSlider(TriggerSub, "Triggerbot Shot Delay (sec)", "TriggerbotDelay", 0.01, 0.5, 0.01)
+
     -- HvH / Premium Features Section
     if IsPremium then
         local RageSub = CreateExpandableSection(HvHPage, "Ragebot & Silent Aim (HvH)", "Ragebot")
-        CreateToggle(RageSub, "Silent Aim (Bypass Anti-Cheat)", "SilentAim")
-        CreateToggle(RageSub, "Working Auto Triggerbot", "Triggerbot")
+        CreateToggle(RageSub, "Silent Aim (Metatable Hook)", "SilentAim")
         
         local AntiAimSub = CreateExpandableSection(HvHPage, "Anti-Aim / Spinbot Desync", "AntiAim")
         CreateSlider(AntiAimSub, "Spinbot Velocity Speed", "SpinSpeed", 5, 100, 5)
@@ -956,11 +1004,11 @@ local function BuildMenuUI()
 
     -- Movement Page
     if IsPremium then
-        local FlySub = CreateExpandableSection(MovementPage, "Working CFrame Fly (Bypass)", "Fly")
-        CreateSlider(FlySub, "Fly Velocity Speed", "FlySpeed", 1, 15, 1)
+        local FlySub = CreateExpandableSection(MovementPage, "Smooth Physics CFrame Fly", "Fly")
+        CreateSlider(FlySub, "Fly Speed", "FlySpeed", 1, 20, 1)
         CreateToggle(FlySub, "Noclip (Phase Walls)", "Noclip")
 
-        local SpeedSub = CreateExpandableSection(MovementPage, "Speed Hack >30 (No Kick Bypass)", "SpeedHack")
+        local SpeedSub = CreateExpandableSection(MovementPage, "Speed Hack >30 (Anti-Kick Bypass)", "SpeedHack")
         CreateSlider(SpeedSub, "Custom Speed (Up to 60)", "CustomSpeed", 20, 60, 1)
     end
     CreateToggle(MovementPage, "Infinite Jump", "InfJump")
@@ -1100,14 +1148,13 @@ local function AddChangelogItem(ver, date, items)
     end
 end
 
-AddChangelogItem("2.3", "September 2026", {
-    "Fixed FOV Circle drawing & visibility toggle",
-    "Completely removed useless Hitbox Expander",
-    "Added CFrame SpeedHack >30 anti-kick bypass",
-    "Added Working CFrame Fly Hack with Noclip",
-    "Added Vagrant Survival Rain, Fog & Weather No Effects purge",
-    "Added HvH & Ragebot tab (Silent Aim, Spinbot, Anti-Aim)",
-    "Seperated functions cleanly between Release & Premium"
+AddChangelogItem("2.4", "September 2026", {
+    "Fixed Silent Aim & restored full character walking/jumping controls",
+    "Separated Triggerbot into standalone section with custom delay",
+    "Fixed control freeze caused by Triggerbot thread lag",
+    "Replaced Fly with smooth BodyVelocity CFrame physics system",
+    "Fixed Anti-Aim and Spinbot control locks",
+    "Fixed FOV Circle rendering and dynamic scaling"
 })
 
 -- Конфиги
@@ -1232,7 +1279,7 @@ CreateCfgBtn.MouseButton1Click:Connect(function()
         local saveTable = {}
         for k, v in pairs(Settings) do
             if typeof(v) == "Color3" then
-                saveTable[k] = {R = v.R, G = v.G, B = v.B}
+                saveTable[k] = {R = v.R, G = v.B, B = v.B}
             else
                 saveTable[k] = v
             end
@@ -1244,8 +1291,9 @@ CreateCfgBtn.MouseButton1Click:Connect(function()
 end)
 RefreshConfigs()
 
--- FLY & MOVEMENT SYSTEM (CFrame Based - Anti Kick)
+-- FLY & MOVEMENT SYSTEM
 local flyKeys = {f = 0, b = 0, l = 0, r = 0, u = 0, d = 0}
+local flyBV, flyBG
 
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
@@ -1266,6 +1314,15 @@ UserInputService.InputEnded:Connect(function(input, gp)
     elseif input.KeyCode == Enum.KeyCode.Space then flyKeys.u = 0
     elseif input.KeyCode == Enum.KeyCode.LeftShift then flyKeys.d = 0 end
 end)
+
+local function StopFly()
+    if flyBV then flyBV:Destroy() flyBV = nil end
+    if flyBG then flyBG:Destroy() flyBG = nil end
+    if LocalPlayer.Character then
+        local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum.PlatformStand = false end
+    end
+end
 
 -- Fast Proximity Prompt
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
@@ -1460,23 +1517,69 @@ local function UpdateVagrantNPCESP(localHRP)
     end
 end
 
+-- SEPARATE TRIGGERBOT LOOP (Не блокирует управление персонажем)
+local triggerbotActive = false
+task.spawn(function()
+    while task.wait(0.02) do
+        if Settings.Triggerbot and LocalPlayer.Character and not triggerbotActive then
+            local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
+            if tool then
+                local ray = Camera:ViewportPointToRay(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+                local raycastParams = RaycastParams.new()
+                raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+                raycastParams.FilterDescendantsInstances = {Camera, LocalPlayer.Character}
+                
+                local result = workspace:Raycast(ray.Origin, ray.Direction * 1000, raycastParams)
+                if result and result.Instance then
+                    local targetChar = result.Instance:FindFirstAncestorOfClass("Model")
+                    if targetChar and targetChar ~= LocalPlayer.Character then
+                        local targetPlr = Players:GetPlayerFromCharacter(targetChar)
+                        local targetHum = targetChar:FindFirstChildOfClass("Humanoid")
+                        if (targetPlr or targetHum) and targetHum and targetHum.Health > 0 then
+                            triggerbotActive = true
+                            tool:Activate()
+                            task.wait(Settings.TriggerbotDelay or 0.05)
+                            triggerbotActive = false
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
 local hue, espHue = 0, 0
 
--- MAIN LOOP (RenderStepped & Heartbeat)
+-- MAIN RENDER LOOP
 RunService.RenderStepped:Connect(function(deltaTime)
     local localChar = LocalPlayer.Character
     local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
     local hum = localChar and localChar:FindFirstChildOfClass("Humanoid")
 
-    -- Anti-Aim / Spinbot (HvH)
-    if IsPremium and Settings.AntiAim and localHRP then
+    -- Anti-Aim / Spinbot (Не ломает передвижение)
+    if IsPremium and Settings.AntiAim and localHRP and hum then
+        hum.AutoRotate = false
         if Settings.AntiAimMode == "Spinbot" then
-            localHRP.CFrame = localHRP.CFrame * CFrame.Angles(0, math.rad(Settings.SpinSpeed), 0)
+            localHRP.CFrame = CFrame.new(localHRP.Position) * CFrame.Angles(0, math.rad((tick() * Settings.SpinSpeed * 50) % 360), 0)
         end
+    elseif hum and not Settings.AntiAim and not hum.AutoRotate then
+        hum.AutoRotate = true
     end
 
-    -- CFrame Fly Bypass
+    -- Physics Fly Bypass
     if IsPremium and Settings.Fly and localHRP and hum then
+        if not flyBV then
+            flyBV = Instance.new("BodyVelocity")
+            flyBV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+            flyBV.Parent = localHRP
+        end
+        if not flyBG then
+            flyBG = Instance.new("BodyGyro")
+            flyBG.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+            flyBG.P = 9e4
+            flyBG.Parent = localHRP
+        end
+
         hum.PlatformStand = true
         local camCF = Camera.CFrame
         local moveDir = Vector3.zero
@@ -1489,11 +1592,13 @@ RunService.RenderStepped:Connect(function(deltaTime)
         if flyKeys.d == -1 then moveDir = moveDir - Vector3.new(0, 1, 0) end
 
         if moveDir.Magnitude > 0 then
-            localHRP.CFrame = localHRP.CFrame + (moveDir.Unit * Settings.FlySpeed * 0.8)
+            flyBV.Velocity = moveDir.Unit * (Settings.FlySpeed * 10)
+        else
+            flyBV.Velocity = Vector3.zero
         end
-        localHRP.AssemblyLinearVelocity = Vector3.zero
-    elseif hum and hum.PlatformStand then
-        hum.PlatformStand = false
+        flyBG.CFrame = camCF
+    else
+        StopFly()
     end
 
     -- Noclip
@@ -1503,7 +1608,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
         end
     end
 
-    -- SpeedHack >30 Bypass (CFrame Delta)
+    -- SpeedHack >30 Bypass
     if IsPremium and Settings.SpeedHack and localHRP and hum and hum.MoveDirection.Magnitude > 0 then
         local moveSpeed = (Settings.CustomSpeed - 16) * 0.016
         localHRP.CFrame = localHRP.CFrame + (hum.MoveDirection * moveSpeed)
@@ -1531,30 +1636,6 @@ RunService.RenderStepped:Connect(function(deltaTime)
     UpdateVagrantItemESP(localHRP)
     UpdateVagrantResourceESP(localHRP)
     UpdateVagrantNPCESP(localHRP)
-
-    -- Triggerbot Fix (Direct Raycast Detection)
-    if IsPremium and Settings.Triggerbot and localChar then
-        local ray = Camera:ViewportPointToRay(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-        local raycastParams = RaycastParams.new()
-        raycastParams.FilterType = Enum.RaycastFilterType.Exclude
-        raycastParams.FilterDescendantsInstances = {Camera, localChar}
-        
-        local result = workspace:Raycast(ray.Origin, ray.Direction * 1000, raycastParams)
-        if result and result.Instance then
-            local targetChar = result.Instance:FindFirstAncestorOfClass("Model")
-            if targetChar and targetChar ~= localChar then
-                local targetPlr = Players:GetPlayerFromCharacter(targetChar)
-                local targetHum = targetChar:FindFirstChildOfClass("Humanoid")
-                if (targetPlr or targetHum) and targetHum and targetHum.Health > 0 then
-                    local tool = localChar:FindFirstChildOfClass("Tool")
-                    if tool then tool:Activate() end
-                    VirtualInputManager:SendMouseButtonEvent(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2, 0, true, game, 0)
-                    task.wait()
-                    VirtualInputManager:SendMouseButtonEvent(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2, 0, false, game, 0)
-                end
-            end
-        end
-    end
 
     -- Radar Warning
     if Settings.EnemyAlert and localHRP then
@@ -1600,8 +1681,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
         CrosshairVertical.Visible = false
     end
 
-    -- FOV Circle Fix
-    if Settings.ShowFOV or Settings.Aimbot then
+    -- Dynamic FOV Circle Fix
+    if Settings.ShowFOV then
         FOVCircle.Color = Settings.RainbowFOV and rainbowColor or Settings.FOVColor
         FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
         FOVCircle.Radius = Settings.AimbotFOV
@@ -1610,7 +1691,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
         FOVCircle.Visible = false
     end
 
-    -- Aimbot & Ragebot System
+    -- Camera Aimbot & Ragebot
     if Settings.Aimbot or (IsPremium and Settings.Ragebot) then
         local closest = GetClosestTarget(Settings.AimbotFOV)
         if closest then
