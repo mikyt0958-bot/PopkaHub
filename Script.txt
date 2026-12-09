@@ -1,5 +1,5 @@
--- [[ POPKAHUB - VAGRANT SURVIVAL UNLOCKED EDITION ]] --
--- [VERSION 2.6 - NO KEY SYSTEM, ALL FEATURES UNLOCKED & MOBILE FLY]
+-- [[ POPKAHUB - VAGRANT SURVIVAL EDITION ]] --
+-- [VERSION 2.7 - NATIVE FOV CIRCLE, CRASH-FREE SILENT AIM & MOBILE READY]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -12,13 +12,13 @@ local VirtualUser = game:GetService("VirtualUser")
 
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
-local Mouse = LocalPlayer:GetMouse()
 
--- Все настройки открыты по умолчанию
+-- Настройки
 local Settings = {
     -- Combat / Aimbot
     Aimbot = false,
     SilentAim = false,
+    SilentHitboxSize = 6,
     AimbotFOV = 150,
     ShowFOV = true,
     AimbotDistance = 500,
@@ -137,11 +137,12 @@ local function IsVisible(targetPart)
     return result.Instance:IsDescendantOf(targetPart.Parent)
 end
 
--- Поиск ближайшей цели
+-- Поиск ближайшей цели в пределах FOV и дистанции
 local function GetClosestTarget(maxFovLimit)
     local closestPart = nil
     local maxFOV = maxFovLimit or Settings.AimbotFOV
-    local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    local viewport = Camera.ViewportSize
+    local center = Vector2.new(viewport.X / 2, viewport.Y / 2)
     local localHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 
     if localHRP then
@@ -155,7 +156,7 @@ local function GetClosestTarget(maxFovLimit)
                         local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
                         if onScreen and screenPos.Z > 0 then
                             local fovDist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
-                            if fovDist < maxFOV and IsVisible(head) then
+                            if fovDist <= maxFOV and IsVisible(head) then
                                 closestPart = head
                                 maxFOV = fovDist
                             end
@@ -168,64 +169,63 @@ local function GetClosestTarget(maxFovLimit)
     return closestPart
 end
 
--- Безопасный Silent Aim Hook (без проверки на ключ)
-local function InitSilentAim()
-    local getrawmt = getrawmetatable or debug.getmetatable
-    local setro = setreadonly or make_writeable or function() end
-    local chkcaller = checkcaller or function() return false end
+-- БЕЗОПАСНЫЙ SILENT AIM (Без краша метатаблицы: Hitbox Expansion в FOV + Projectile Redirect)
+local OriginalHeadSizes = {}
 
-    if not getrawmt then return end
-    local rawmt = getrawmt(game)
-    if not rawmt then return end
+local function UpdateSilentAimHitboxes()
+    local targetHead = Settings.SilentAim and GetClosestTarget(Settings.AimbotFOV) or nil
 
-    local oldNamecall = rawmt.__namecall
-    local oldIndex = rawmt.__index
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local head = plr.Character:FindFirstChild("Head")
+            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+            if head and head:IsA("BasePart") then
+                if not OriginalHeadSizes[head] then
+                    OriginalHeadSizes[head] = {
+                        Size = head.Size,
+                        Transparency = head.Transparency,
+                        CanCollide = head.CanCollide
+                    }
+                end
 
-    setro(rawmt, false)
-
-    rawmt.__namecall = newcclosure(function(self, ...)
-        local method = getnamecallmethod and getnamecallmethod() or ""
-        local args = {...}
-
-        if Settings.SilentAim and not chkcaller() then
-            local target = GetClosestTarget(Settings.AimbotFOV)
-            if target then
-                if (method == "Raycast" or method == "raycast") and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
-                    args[2] = (target.Position - args[1]).Unit * args[2].Magnitude
-                    return oldNamecall(self, unpack(args))
-                elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") and args[1] then
-                    local ray = args[1]
-                    if typeof(ray) == "Ray" then
-                        args[1] = Ray.new(ray.Origin, (target.Position - ray.Origin).Unit * ray.Direction.Magnitude)
-                        return oldNamecall(self, unpack(args))
-                    end
+                if Settings.SilentAim and targetHead == head and hum and hum.Health > 0 then
+                    local sz = Settings.SilentHitboxSize
+                    head.Size = Vector3.new(sz, sz, sz)
+                    head.Transparency = 0.75
+                    head.CanCollide = false
+                    head.Massless = true
+                elseif OriginalHeadSizes[head] then
+                    head.Size = OriginalHeadSizes[head].Size
+                    head.Transparency = OriginalHeadSizes[head].Transparency
+                    head.CanCollide = OriginalHeadSizes[head].CanCollide
                 end
             end
         end
-
-        return oldNamecall(self, ...)
-    end)
-
-    rawmt.__index = newcclosure(function(self, index)
-        if Settings.SilentAim and not chkcaller() then
-            if (self == Mouse or (typeof(self) == "Instance" and self:IsA("Mouse"))) then
-                local target = GetClosestTarget(Settings.AimbotFOV)
-                if target then
-                    if index == "Hit" or index == "hit" then
-                        return CFrame.new(target.Position)
-                    elseif index == "Target" or index == "target" then
-                        return target
-                    end
-                end
-            end
-        end
-        return oldIndex(self, index)
-    end)
-
-    setro(rawmt, true)
+    end
 end
 
-pcall(InitSilentAim)
+-- Доводка снарядов (стрелы/пули) в полете для Vagrant Survival
+workspace.ChildAdded:Connect(function(child)
+    if not Settings.SilentAim then return end
+    task.defer(function()
+        local name = child.Name:lower()
+        if name:find("arrow") or name:find("bullet") or name:find("projectile") or name:find("bolt") or name:find("spear") then
+            local target = GetClosestTarget(Settings.AimbotFOV)
+            if target then
+                local part = child:IsA("BasePart") and child or child:FindFirstChildWhichIsA("BasePart")
+                if part then
+                    local bv = part:FindFirstChildOfClass("BodyVelocity")
+                    local speed = part.AssemblyLinearVelocity.Magnitude
+                    if speed < 10 then speed = 250 end
+                    local dir = (target.Position - part.Position).Unit
+                    part.CFrame = CFrame.new(part.Position, target.Position)
+                    part.AssemblyLinearVelocity = dir * speed
+                    if bv then bv.Velocity = dir * speed end
+                end
+            end
+        end
+    end)
+end)
 
 -- Очистка эффектов и погоды
 local function PurgeEffects()
@@ -311,7 +311,7 @@ local function ApplyUserBadge(char)
         
         local bLabel = badge:FindFirstChild("BadgeText")
         if bLabel then
-            bLabel.Text = "PopkaHub Unlocked"
+            bLabel.Text = "PopkaHub"
             bLabel.TextColor3 = Settings.UIColor
         end
     end
@@ -401,18 +401,22 @@ local function RenderProceduralWings(char, rainbowColor)
 
             if vis1 and vis2 and vis3 and p1.Z > 0 and p2.Z > 0 and p3.Z > 0 then
                 if not WingTriangles[triIndex] then
-                    local tri = Drawing.new("Triangle")
-                    tri.Filled = true
-                    tri.Transparency = 0.5
-                    WingTriangles[triIndex] = tri
+                    local ok, tri = pcall(Drawing.new, "Triangle")
+                    if ok and tri then
+                        tri.Filled = true
+                        tri.Transparency = 0.5
+                        WingTriangles[triIndex] = tri
+                    end
                 end
                 local tri = WingTriangles[triIndex]
-                tri.PointA = Vector2.new(p1.X, p1.Y)
-                tri.PointB = Vector2.new(p2.X, p2.Y)
-                tri.PointC = Vector2.new(p3.X, p3.Y)
-                tri.Color = Settings.RainbowESP and rainbowColor or Settings.UIColor
-                tri.Visible = true
-                triIndex = triIndex + 1
+                if tri then
+                    tri.PointA = Vector2.new(p1.X, p1.Y)
+                    tri.PointB = Vector2.new(p2.X, p2.Y)
+                    tri.PointC = Vector2.new(p3.X, p3.Y)
+                    tri.Color = Settings.RainbowESP and rainbowColor or Settings.UIColor
+                    tri.Visible = true
+                    triIndex = triIndex + 1
+                end
             end
         end
     end
@@ -422,11 +426,52 @@ local function RenderProceduralWings(char, rainbowColor)
     end
 end
 
--- GUI Setup (Без окон выбора и ключа)
+-- GUI Setup (IgnoreGuiInset = true для точного совпадения FOV с центром экрана)
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PopkaHubGui_V26"
+ScreenGui.Name = "PopkaHubGui_V27"
 ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- НАТИВНЫЙ FOV КРУГ (Работает на всех мобильных и ПК экзекьюторах без багов)
+local FOVFrame = Instance.new("Frame")
+FOVFrame.Name = "NativeFOVCircle"
+FOVFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+FOVFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+FOVFrame.Size = UDim2.new(0, Settings.AimbotFOV * 2, 0, Settings.AimbotFOV * 2)
+FOVFrame.BackgroundTransparency = 1
+FOVFrame.Visible = Settings.ShowFOV
+FOVFrame.ZIndex = 1
+FOVFrame.Parent = ScreenGui
+
+local FOVCorner = Instance.new("UICorner")
+FOVCorner.CornerRadius = UDim.new(1, 0)
+FOVCorner.Parent = FOVFrame
+
+local FOVStroke = Instance.new("UIStroke")
+FOVStroke.Color = Settings.FOVColor
+FOVStroke.Thickness = 1.5
+FOVStroke.Transparency = 0.15
+FOVStroke.Parent = FOVFrame
+
+-- НАТИВНЫЙ КАСТОМНЫЙ ПРИЦЕЛ (Crosshair)
+local CrosshairH = Instance.new("Frame")
+CrosshairH.AnchorPoint = Vector2.new(0.5, 0.5)
+CrosshairH.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrosshairH.Size = UDim2.new(0, 16, 0, 2)
+CrosshairH.BorderSizePixel = 0
+CrosshairH.BackgroundColor3 = Settings.CrosshairColor
+CrosshairH.Visible = false
+CrosshairH.Parent = ScreenGui
+
+local CrosshairV = Instance.new("Frame")
+CrosshairV.AnchorPoint = Vector2.new(0.5, 0.5)
+CrosshairV.Position = UDim2.new(0.5, 0, 0.5, 0)
+CrosshairV.Size = UDim2.new(0, 2, 0, 16)
+CrosshairV.BorderSizePixel = 0
+CrosshairV.BackgroundColor3 = Settings.CrosshairColor
+CrosshairV.Visible = false
+CrosshairV.Parent = ScreenGui
 
 local AlertLabel = Instance.new("TextLabel")
 AlertLabel.Size = UDim2.new(0, 320, 0, 28)
@@ -442,12 +487,13 @@ Instance.new("UICorner", AlertLabel).CornerRadius = UDim.new(0, 6)
 
 local ToggleButton = Instance.new("ImageButton")
 ToggleButton.Size = UDim2.new(0, 48, 0, 48)
-ToggleButton.Position = UDim2.new(0.08, 0, 0.015, 0)
+ToggleButton.Position = UDim2.new(0.08, 0, 0.05, 0)
 ToggleButton.Image = "rbxassetid://6034287525"
 ToggleButton.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
 ToggleButton.BorderSizePixel = 0
 ToggleButton.Active = true
 ToggleButton.Draggable = true
+ToggleButton.ZIndex = 10
 ToggleButton.Parent = ScreenGui
 Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(1, 0)
 
@@ -457,7 +503,7 @@ IconUIStroke.Thickness = 1.5
 IconUIStroke.Parent = ToggleButton
 table.insert(ThemeElements.Strokes, IconUIStroke)
 
--- Сенсорные кнопки высоты для Fly (удобно с планшета/телефона)
+-- Сенсорные кнопки высоты для Fly
 local MobileFlyFrame = Instance.new("Frame")
 MobileFlyFrame.Size = UDim2.new(0, 60, 0, 130)
 MobileFlyFrame.Position = UDim2.new(1, -80, 0.55, 0)
@@ -491,7 +537,7 @@ FlyDownBtn.Parent = MobileFlyFrame
 Instance.new("UICorner", FlyDownBtn).CornerRadius = UDim.new(0, 10)
 table.insert(ThemeElements.Texts, FlyDownBtn)
 
--- Главное окно (сразу Visible = true)
+-- Главное окно (без приписки UNLOCKED)
 local MainFrame = Instance.new("Frame")
 MainFrame.Size = UDim2.new(0, 430, 0, 500)
 MainFrame.Position = UDim2.new(0.5, -215, 0.5, -250)
@@ -501,6 +547,7 @@ MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.ClipsDescendants = true
+MainFrame.ZIndex = 5
 MainFrame.Parent = ScreenGui
 
 local MainBackgroundImg = Instance.new("ImageLabel")
@@ -534,10 +581,10 @@ TitleIcon.Parent = TopBar
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(0, 250, 1, 0)
 Title.Position = UDim2.new(0, 42, 0, 0)
-Title.Text = "POPKAHUB  ✦  FULL UNLOCKED"
+Title.Text = "POPKAHUB"
 Title.TextColor3 = Settings.UIColor
 Title.BackgroundTransparency = 1
-Title.TextSize = 13
+Title.TextSize = 14
 Title.Font = Enum.Font.GothamBold
 Title.TextXAlignment = Enum.TextXAlignment.Left
 Title.Parent = TopBar
@@ -547,7 +594,7 @@ local StatusBadge = Instance.new("TextLabel")
 StatusBadge.Size = UDim2.new(0, 60, 0, 20)
 StatusBadge.Position = UDim2.new(1, -70, 0.5, -10)
 StatusBadge.BackgroundColor3 = Color3.fromRGB(25, 30, 40)
-StatusBadge.Text = "V2.6"
+StatusBadge.Text = "V2.7"
 StatusBadge.TextColor3 = Settings.UIColor
 StatusBadge.Font = Enum.Font.GothamBold
 StatusBadge.TextSize = 9
@@ -885,15 +932,19 @@ local function CreateColorPresets(parent, name, settingKey)
     end
 end
 
--- Сборка всего интерфейса сразу без ограничений
+-- Сборка интерфейса
 local function BuildMenuUI()
     -- Combat Page
     local AimSub = CreateExpandableSection(CombatPage, "Camera Aimbot Master", "Aimbot")
     CreateToggle(AimSub, "Wall Check (Obstacle Detection)", "AimbotWallCheck")
-    CreateToggle(AimSub, "Show FOV Circle", "ShowFOV")
+    CreateToggle(AimSub, "Show FOV Circle", "ShowFOV", function(state)
+        FOVFrame.Visible = state
+    end)
     CreateToggle(AimSub, "Chroma Rainbow FOV Circle", "RainbowFOV")
     CreateSlider(AimSub, "Smoothness", "AimbotSmooth", 0, 10, 1)
-    CreateSlider(AimSub, "FOV Radius", "AimbotFOV", 20, 500, 5)
+    CreateSlider(AimSub, "FOV Radius", "AimbotFOV", 20, 500, 5, function(val)
+        FOVFrame.Size = UDim2.new(0, val * 2, 0, val * 2)
+    end)
     CreateSlider(AimSub, "Max Distance", "AimbotDistance", 50, 2500, 50)
 
     local TriggerSub = CreateExpandableSection(CombatPage, "Auto Triggerbot Master", "Triggerbot")
@@ -902,8 +953,9 @@ local function BuildMenuUI()
     CreateToggle(CombatPage, "Universal Working No Recoil & Spread", "NoRecoil")
 
     -- HvH / Rage Page
-    local RageSub = CreateExpandableSection(HvHPage, "Ragebot & Silent Aim (HvH)", "Ragebot")
-    CreateToggle(RageSub, "Silent Aim (Metatable Hook)", "SilentAim")
+    local RageSub = CreateExpandableSection(HvHPage, "Ragebot & Silent Aim (Safe)", "Ragebot")
+    CreateToggle(RageSub, "Silent Aim (Hitbox + Projectile)", "SilentAim")
+    CreateSlider(RageSub, "Silent Hitbox Size", "SilentHitboxSize", 2, 12, 1)
     
     local AntiAimSub = CreateExpandableSection(HvHPage, "Anti-Aim / Spinbot Desync", "AntiAim")
     CreateSlider(AntiAimSub, "Spinbot Velocity Speed", "SpinSpeed", 5, 100, 5)
@@ -950,7 +1002,10 @@ local function BuildMenuUI()
     CreateToggle(VagrantSub, "Vagrant Wild Animals & Mutants ESP", "ESPNPC")
     CreateToggle(VagrantSub, "Vagrant Ores & Resource ESP", "ESPResource")
 
-    local VisualsSub = CreateExpandableSection(VisualPage, "Custom Visual Crosshair & FOV", "CustomCrosshair")
+    local VisualsSub = CreateExpandableSection(VisualPage, "Custom Visual Crosshair & FOV", "CustomCrosshair", function(state)
+        CrosshairH.Visible = state
+        CrosshairV.Visible = state
+    end)
     CreateColorPresets(VisualsSub, "Crosshair Accent Color", "CrosshairColor")
 
     CreateSlider(VisualPage, "Camera Field of View", "CameraFOV", 50, 120, 1, function(val)
@@ -1026,11 +1081,11 @@ local function AddChangelogItem(ver, date, items)
     end
 end
 
-AddChangelogItem("2.6", "December 2026", {
-    "Removed Key System and Free/Premium edition split",
-    "Unlocked all HvH, Silent Aim, Fly, SpeedHack and Visuals",
-    "Added touch UP/DOWN buttons for Mobile/Tablet Fly control",
-    "Optimized Vagrant Survival world loot/ore ESP scan rate"
+AddChangelogItem("2.7", "December 2026", {
+    "Cleaned title branding (removed UNLOCKED tag)",
+    "Fixed FOV Circle using native ScreenGui Frame + UIStroke",
+    "Replaced crash-prone metatable hook with Safe Silent Aim",
+    "Added projectile redirect & hitbox expansion for Vagrant Survival"
 })
 
 -- Конфиги
@@ -1134,6 +1189,8 @@ local function RefreshConfigs()
                                 end 
                             end
                             MobileFlyFrame.Visible = Settings.Fly
+                            FOVFrame.Visible = Settings.ShowFOV
+                            FOVFrame.Size = UDim2.new(0, Settings.AimbotFOV * 2, 0, Settings.AimbotFOV * 2)
                             UpdateUIColors()
                         end
                     end
@@ -1168,7 +1225,7 @@ CreateCfgBtn.MouseButton1Click:Connect(function()
 end)
 RefreshConfigs()
 
--- FLY & MOVEMENT SYSTEM (клавиатура + сенсорные кнопки + стик ходьбы)
+-- FLY & MOVEMENT SYSTEM
 local flyKeys = {f = 0, b = 0, l = 0, r = 0, u = 0, d = 0}
 local flyBV, flyBG
 
@@ -1213,27 +1270,20 @@ ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
     end
 end)
 
--- Drawing API Elements
-local FOVCircle = Drawing.new("Circle")
-FOVCircle.Thickness = 1.5
-FOVCircle.NumSides = 60
-FOVCircle.Filled = false
-FOVCircle.Visible = false
-
-local CrosshairHorizontal = Drawing.new("Line")
-CrosshairHorizontal.Thickness = 1.5
-CrosshairHorizontal.Visible = false
-
-local CrosshairVertical = Drawing.new("Line")
-CrosshairVertical.Thickness = 1.5
-CrosshairVertical.Visible = false
-
+-- Безопасный Drawing API с защитой от отсутствия поддержки в экзекьюторе
 local DrawingCache = {
     Boxes = {}, Tracers = {}, HeadDots = {}, HealthBars = {}
 }
 
 local function GetDrawing(cacheTable, key, drawingType)
-    if not cacheTable[key] then cacheTable[key] = Drawing.new(drawingType) end
+    if not cacheTable[key] then
+        local ok, obj = pcall(Drawing.new, drawingType)
+        if ok and obj then
+            cacheTable[key] = obj
+        else
+            return nil
+        end
+    end
     return cacheTable[key]
 end
 
@@ -1249,7 +1299,7 @@ local function GetVagrantWeapon(char)
     return "Bare Hands"
 end
 
--- Оптимизированный Vagrant ESP для лута, ресурсов и животных (не грузит FPS)
+-- Оптимизированный Vagrant ESP для лута, ресурсов и животных
 local ItemCache, ResourceCache, NPCCache = {}, {}, {}
 
 task.spawn(function()
@@ -1259,7 +1309,7 @@ task.spawn(function()
 
         -- 1. Лут и ящики
         if not Settings.ESPItem and not Settings.AutoLoot then
-            for obj, gui in pairs(ItemCache) do gui:Destroy() end
+            for _, gui in pairs(ItemCache) do gui:Destroy() end
             table.clear(ItemCache)
         elseif localHRP then
             for _, v in ipairs(workspace:GetDescendants()) do
@@ -1308,7 +1358,7 @@ task.spawn(function()
 
         -- 2. Ресурсы и руды
         if not Settings.ESPResource then
-            for obj, gui in pairs(ResourceCache) do gui:Destroy() end
+            for _, gui in pairs(ResourceCache) do gui:Destroy() end
             table.clear(ResourceCache)
         elseif localHRP then
             for _, v in ipairs(workspace:GetDescendants()) do
@@ -1352,7 +1402,7 @@ task.spawn(function()
 
         -- 3. Животные и мутанты
         if not Settings.ESPNPC then
-            for obj, gui in pairs(NPCCache) do gui:Destroy() end
+            for _, gui in pairs(NPCCache) do gui:Destroy() end
             table.clear(NPCCache)
         elseif localHRP then
             for _, model in ipairs(workspace:GetDescendants()) do
@@ -1438,6 +1488,9 @@ RunService.RenderStepped:Connect(function(deltaTime)
     local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
     local hum = localChar and localChar:FindFirstChildOfClass("Humanoid")
 
+    -- Обновление безопасного Silent Aim
+    UpdateSilentAimHitboxes()
+
     -- Anti-Aim / Spinbot
     if Settings.AntiAim and localHRP and hum then
         hum.AutoRotate = false
@@ -1448,7 +1501,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
         hum.AutoRotate = true
     end
 
-    -- Physics Fly Bypass (Работает и с клавиатуры, и с мобильного джойстика + UP/DN кнопок)
+    -- Physics Fly Bypass
     if Settings.Fly and localHRP and hum then
         if not flyBV then
             flyBV = Instance.new("BodyVelocity")
@@ -1473,7 +1526,6 @@ RunService.RenderStepped:Connect(function(deltaTime)
         if flyKeys.u == 1 then moveDir = moveDir + Vector3.new(0, 1, 0) end
         if flyKeys.d == -1 then moveDir = moveDir - Vector3.new(0, 1, 0) end
 
-        -- Поддержка экранного джойстика на планшете/телефоне
         if hum.MoveDirection.Magnitude > 0 and moveDir.Magnitude == 0 then
             local flatLook = Vector3.new(camCF.LookVector.X, 0, camCF.LookVector.Z)
             local forwardDot = flatLook.Magnitude > 0 and hum.MoveDirection:Dot(flatLook.Unit) or 0
@@ -1552,31 +1604,24 @@ RunService.RenderStepped:Connect(function(deltaTime)
         AlertLabel.Visible = false
     end
 
-    -- Custom Crosshair
+    -- Нативный Crosshair
     if Settings.CustomCrosshair then
-        local center = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-        CrosshairHorizontal.From = Vector2.new(center.X - 8, center.Y)
-        CrosshairHorizontal.To = Vector2.new(center.X + 8, center.Y)
-        CrosshairHorizontal.Color = Settings.CrosshairColor
-        CrosshairHorizontal.Visible = true
-
-        CrosshairVertical.From = Vector2.new(center.X, center.Y - 8)
-        CrosshairVertical.To = Vector2.new(center.X, center.Y + 8)
-        CrosshairVertical.Color = Settings.CrosshairColor
-        CrosshairVertical.Visible = true
+        CrosshairH.BackgroundColor3 = Settings.CrosshairColor
+        CrosshairV.BackgroundColor3 = Settings.CrosshairColor
+        CrosshairH.Visible = true
+        CrosshairV.Visible = true
     else
-        CrosshairHorizontal.Visible = false
-        CrosshairVertical.Visible = false
+        CrosshairH.Visible = false
+        CrosshairV.Visible = false
     end
 
-    -- Dynamic FOV Circle
+    -- Нативный FOV Circle (работает без багов Drawing API)
     if Settings.ShowFOV then
-        FOVCircle.Color = Settings.RainbowFOV and rainbowColor or Settings.FOVColor
-        FOVCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
-        FOVCircle.Radius = Settings.AimbotFOV
-        FOVCircle.Visible = true
+        FOVFrame.Visible = true
+        FOVFrame.Size = UDim2.new(0, Settings.AimbotFOV * 2, 0, Settings.AimbotFOV * 2)
+        FOVStroke.Color = Settings.RainbowFOV and rainbowColor or Settings.FOVColor
     else
-        FOVCircle.Visible = false
+        FOVFrame.Visible = false
     end
 
     -- Camera Aimbot & Ragebot
@@ -1605,10 +1650,10 @@ RunService.RenderStepped:Connect(function(deltaTime)
         local headDotDrawing = GetDrawing(DrawingCache.HeadDots, headDotKey, "Circle")
         local hpBarDrawing = GetDrawing(DrawingCache.HealthBars, hpBarKey, "Square")
 
-        boxDrawing.Visible = false
-        tracerDrawing.Visible = false
-        headDotDrawing.Visible = false
-        hpBarDrawing.Visible = false
+        if boxDrawing then boxDrawing.Visible = false end
+        if tracerDrawing then tracerDrawing.Visible = false end
+        if headDotDrawing then headDotDrawing.Visible = false end
+        if hpBarDrawing then hpBarDrawing.Visible = false end
 
         if player ~= LocalPlayer and player.Character then
             local char = player.Character
@@ -1628,7 +1673,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
                         local badge = head:FindFirstChild("PopkaBadge")
                         if badge then
                             local bText = badge:FindFirstChild("BadgeText")
-                            userTag = string.format("\n⭐ [%s]", bText and bText.Text or "PopkaHub User")
+                            userTag = string.format("\n⭐ [%s]", bText and bText.Text or "PopkaHub")
                         end
                     end
 
@@ -1683,7 +1728,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
                         local boxHeight = math.abs(headPos.Y - legPos.Y)
                         local boxWidth = boxHeight * 0.65
 
-                        if Settings.ESPBox then
+                        if Settings.ESPBox and boxDrawing then
                             boxDrawing.Size = Vector2.new(boxWidth, boxHeight)
                             boxDrawing.Position = Vector2.new(hrpPos.X - boxWidth / 2, hrpPos.Y - boxHeight / 2)
                             boxDrawing.Color = Settings.ESPColor
@@ -1692,7 +1737,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
                             boxDrawing.Visible = true
                         end
 
-                        if Settings.ESPHealthBar then
+                        if Settings.ESPHealthBar and hpBarDrawing then
                             local hpPercent = math.clamp(targetHum.Health / targetHum.MaxHealth, 0, 1)
                             hpBarDrawing.Size = Vector2.new(3, boxHeight * hpPercent)
                             hpBarDrawing.Position = Vector2.new(hrpPos.X - boxWidth / 2 - 6, hrpPos.Y + boxHeight / 2 - (boxHeight * hpPercent))
@@ -1701,7 +1746,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
                             hpBarDrawing.Visible = true
                         end
 
-                        if Settings.ESPTracerLines then
+                        if Settings.ESPTracerLines and tracerDrawing then
                             tracerDrawing.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
                             tracerDrawing.To = Vector2.new(hrpPos.X, hrpPos.Y)
                             tracerDrawing.Color = Settings.ESPColor
@@ -1709,7 +1754,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
                             tracerDrawing.Visible = true
                         end
 
-                        if Settings.ESPHeadDot and head then
+                        if Settings.ESPHeadDot and head and headDotDrawing then
                             local headScreenPos = Camera:WorldToViewportPoint(head.Position)
                             headDotDrawing.Position = Vector2.new(headScreenPos.X, headScreenPos.Y)
                             headDotDrawing.Radius = 4
