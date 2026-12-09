@@ -1,5 +1,5 @@
--- [[ POPKAHUB - VAGRANT SURVIVAL HVH & ULTIMATE FIX EDITION ]] --
--- [VERSION 2.5 - FIXED SILENT AIM HOOK, SAFE SPEED HACK & ANTI-KICK]
+-- [[ POPKAHUB - VAGRANT SURVIVAL UNLOCKED EDITION ]] --
+-- [VERSION 2.6 - NO KEY SYSTEM, ALL FEATURES UNLOCKED & MOBILE FLY]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -8,15 +8,13 @@ local Lighting = game:GetService("Lighting")
 local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local VirtualUser = game:GetService("VirtualUser")
+
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 local Mouse = LocalPlayer:GetMouse()
 
--- Состояние версии
-local IsPremium = false
-local PremiumKey = "PopkaHubPrem"
-
--- Расширенные настройки
+-- Все настройки открыты по умолчанию
 local Settings = {
     -- Combat / Aimbot
     Aimbot = false,
@@ -35,12 +33,12 @@ local Settings = {
     -- HvH & Rage
     Ragebot = false,
     AntiAim = false,
-    AntiAimMode = "Spinbot", -- Spinbot / Jitter
+    AntiAimMode = "Spinbot",
     SpinSpeed = 30,
     
     -- ESP & Visuals
     ESP = false,
-    ESPDistance = 800,
+    ESPDistance = 1500,
     ESPWeapon = true,
     ESPUserTag = true,
     ESPItem = false,
@@ -56,7 +54,7 @@ local Settings = {
     TransparentWings = true,
     WingSegments = 4,
     
-    -- Auxiliary
+    -- Auxiliary (Vagrant Survival)
     AutoLoot = false,
     AutoEat = false,
     AutoHeal = false,
@@ -92,7 +90,7 @@ local Settings = {
 
 local ConfigFolder = "PopkaHubConfigs"
 if isfolder and not isfolder(ConfigFolder) then
-    makefolder(ConfigFolder)
+    pcall(makefolder, ConfigFolder)
 end
 
 local ThemeElements = {
@@ -112,12 +110,13 @@ local DefaultLighting = {
 }
 
 -- Anti-AFK
-local VirtualUser = game:GetService("VirtualUser")
 LocalPlayer.Idled:Connect(function()
     if Settings.AntiAFK then
-        VirtualUser:Button2Down(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
-        task.wait(1)
-        VirtualUser:Button2Up(Vector2.new(0,0), workspace.CurrentCamera.CFrame)
+        pcall(function()
+            VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+            task.wait(1)
+            VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+        end)
     end
 end)
 
@@ -169,26 +168,26 @@ local function GetClosestTarget(maxFovLimit)
     return closestPart
 end
 
--- SAFETIFIED SILENT AIM HOOK (Безопасный перехват рейкаста и мыши без вылетов)
+-- Безопасный Silent Aim Hook (без проверки на ключ)
 local function InitSilentAim()
-    local getrawmetatable = getrawmetatable or debug.getmetatable
-    local setreadonly = setreadonly or make_writeable or function() end
-    local checkcaller = checkcaller or function() return false end
+    local getrawmt = getrawmetatable or debug.getmetatable
+    local setro = setreadonly or make_writeable or function() end
+    local chkcaller = checkcaller or function() return false end
 
-    if not getrawmetatable then return end
-    local rawmt = getrawmetatable(game)
+    if not getrawmt then return end
+    local rawmt = getrawmt(game)
     if not rawmt then return end
 
     local oldNamecall = rawmt.__namecall
     local oldIndex = rawmt.__index
 
-    setreadonly(rawmt, false)
+    setro(rawmt, false)
 
     rawmt.__namecall = newcclosure(function(self, ...)
         local method = getnamecallmethod and getnamecallmethod() or ""
         local args = {...}
 
-        if IsPremium and Settings.SilentAim and not checkcaller() then
+        if Settings.SilentAim and not chkcaller() then
             local target = GetClosestTarget(Settings.AimbotFOV)
             if target then
                 if (method == "Raycast" or method == "raycast") and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" then
@@ -208,7 +207,7 @@ local function InitSilentAim()
     end)
 
     rawmt.__index = newcclosure(function(self, index)
-        if IsPremium and Settings.SilentAim and not checkcaller() then
+        if Settings.SilentAim and not chkcaller() then
             if (self == Mouse or (typeof(self) == "Instance" and self:IsA("Mouse"))) then
                 local target = GetClosestTarget(Settings.AimbotFOV)
                 if target then
@@ -223,12 +222,12 @@ local function InitSilentAim()
         return oldIndex(self, index)
     end)
 
-    setreadonly(rawmt, true)
+    setro(rawmt, true)
 end
 
 pcall(InitSilentAim)
 
--- Очистка эффектов
+-- Очистка эффектов и погоды
 local function PurgeEffects()
     pcall(function()
         if workspace:FindFirstChildOfClass("Terrain") then
@@ -250,7 +249,7 @@ local function PurgeEffects()
                 v.Volume = 0
             elseif v:IsA("MeshPart") or v:IsA("BasePart") then
                 local name = v.Name:lower()
-                if name:find("grass") or name:find("bush") or name:find("tree") or name:find("leaf") or name:find("foliage") or name:find("shrub") or name:find("rain") or name:find("drop") then
+                if name:find("grass") or name:find("bush") or name:find("leaf") or name:find("foliage") or name:find("shrub") or name:find("rain") or name:find("drop") then
                     if not v:FindFirstChild("PopkaOrigTrans") then
                         local orig = Instance.new("NumberValue")
                         orig.Name = "PopkaOrigTrans"
@@ -275,7 +274,7 @@ local function PurgeEffects()
     for _, v in ipairs(Lighting:GetDescendants()) do HandleEffect(v) end
 end
 
--- Значок PopkaHub
+-- Значок PopkaHub над головой
 local function ApplyUserBadge(char)
     if not char then return end
     local head = char:FindFirstChild("Head")
@@ -312,13 +311,13 @@ local function ApplyUserBadge(char)
         
         local bLabel = badge:FindFirstChild("BadgeText")
         if bLabel then
-            bLabel.Text = IsPremium and "PopkaHub Premium" or "PopkaHub Release"
+            bLabel.Text = "PopkaHub Unlocked"
             bLabel.TextColor3 = Settings.UIColor
         end
     end
 end
 
--- Шляпа
+-- Прозрачная шляпа
 local function ApplyCharacterCosmetics(char)
     if not char then return end
     local head = char:FindFirstChild("Head")
@@ -423,20 +422,20 @@ local function RenderProceduralWings(char, rainbowColor)
     end
 end
 
--- GUI Setup
+-- GUI Setup (Без окон выбора и ключа)
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "PopkaHubGui_V25"
+ScreenGui.Name = "PopkaHubGui_V26"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local AlertLabel = Instance.new("TextLabel")
-AlertLabel.Size = UDim2.new(0, 350, 0, 30)
-AlertLabel.Position = UDim2.new(0.5, -175, 0.15, 0)
+AlertLabel.Size = UDim2.new(0, 320, 0, 28)
+AlertLabel.Position = UDim2.new(0.5, -160, 0.12, 0)
 AlertLabel.BackgroundColor3 = Color3.fromRGB(200, 30, 30)
-AlertLabel.BackgroundTransparency = 0.3
+AlertLabel.BackgroundTransparency = 0.25
 AlertLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 AlertLabel.Font = Enum.Font.GothamBold
-AlertLabel.TextSize = 10
+AlertLabel.TextSize = 11
 AlertLabel.Visible = false
 AlertLabel.Parent = ScreenGui
 Instance.new("UICorner", AlertLabel).CornerRadius = UDim.new(0, 6)
@@ -458,114 +457,46 @@ IconUIStroke.Thickness = 1.5
 IconUIStroke.Parent = ToggleButton
 table.insert(ThemeElements.Strokes, IconUIStroke)
 
--- Выбор версии
-local EditionFrame = Instance.new("Frame")
-EditionFrame.Size = UDim2.new(0, 320, 0, 180)
-EditionFrame.Position = UDim2.new(0.5, -160, 0.5, -90)
-EditionFrame.BackgroundColor3 = Color3.fromRGB(13, 13, 18)
-EditionFrame.BorderSizePixel = 0
-EditionFrame.Active = true
-EditionFrame.Draggable = true
-EditionFrame.Parent = ScreenGui
-Instance.new("UICorner", EditionFrame).CornerRadius = UDim.new(0, 12)
+-- Сенсорные кнопки высоты для Fly (удобно с планшета/телефона)
+local MobileFlyFrame = Instance.new("Frame")
+MobileFlyFrame.Size = UDim2.new(0, 60, 0, 130)
+MobileFlyFrame.Position = UDim2.new(1, -80, 0.55, 0)
+MobileFlyFrame.BackgroundTransparency = 1
+MobileFlyFrame.Visible = false
+MobileFlyFrame.Parent = ScreenGui
 
-local EdStroke = Instance.new("UIStroke")
-EdStroke.Color = Settings.UIColor
-EdStroke.Thickness = 1.5
-EdStroke.Parent = EditionFrame
-table.insert(ThemeElements.Strokes, EdStroke)
+local FlyUpBtn = Instance.new("TextButton")
+FlyUpBtn.Size = UDim2.new(1, 0, 0, 58)
+FlyUpBtn.Position = UDim2.new(0, 0, 0, 0)
+FlyUpBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+FlyUpBtn.BackgroundTransparency = 0.25
+FlyUpBtn.Text = "UP ▲"
+FlyUpBtn.TextColor3 = Settings.UIColor
+FlyUpBtn.Font = Enum.Font.GothamBold
+FlyUpBtn.TextSize = 12
+FlyUpBtn.Parent = MobileFlyFrame
+Instance.new("UICorner", FlyUpBtn).CornerRadius = UDim.new(0, 10)
+table.insert(ThemeElements.Texts, FlyUpBtn)
 
-local EdTitle = Instance.new("TextLabel")
-EdTitle.Size = UDim2.new(1, 0, 0, 40)
-EdTitle.Text = "SELECT POPKAHUB EDITION"
-EdTitle.TextColor3 = Settings.UIColor
-EdTitle.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
-EdTitle.Font = Enum.Font.GothamBold
-EdTitle.TextSize = 13
-EdTitle.Parent = EditionFrame
-table.insert(ThemeElements.Texts, EdTitle)
+local FlyDownBtn = Instance.new("TextButton")
+FlyDownBtn.Size = UDim2.new(1, 0, 0, 58)
+FlyDownBtn.Position = UDim2.new(0, 0, 0, 68)
+FlyDownBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
+FlyDownBtn.BackgroundTransparency = 0.25
+FlyDownBtn.Text = "DN ▼"
+FlyDownBtn.TextColor3 = Settings.UIColor
+FlyDownBtn.Font = Enum.Font.GothamBold
+FlyDownBtn.TextSize = 12
+FlyDownBtn.Parent = MobileFlyFrame
+Instance.new("UICorner", FlyDownBtn).CornerRadius = UDim.new(0, 10)
+table.insert(ThemeElements.Texts, FlyDownBtn)
 
-local ReleaseBtn = Instance.new("TextButton")
-ReleaseBtn.Size = UDim2.new(0.85, 0, 0, 40)
-ReleaseBtn.Position = UDim2.new(0.075, 0, 0.32, 0)
-ReleaseBtn.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
-ReleaseBtn.Text = "POPKAHUB RELEASE (Free)"
-ReleaseBtn.TextColor3 = Color3.fromRGB(220, 220, 250)
-ReleaseBtn.Font = Enum.Font.GothamBold
-ReleaseBtn.TextSize = 11
-ReleaseBtn.Parent = EditionFrame
-Instance.new("UICorner", ReleaseBtn).CornerRadius = UDim.new(0, 8)
-
-local PremiumBtn = Instance.new("TextButton")
-PremiumBtn.Size = UDim2.new(0.85, 0, 0, 40)
-PremiumBtn.Position = UDim2.new(0.075, 0, 0.62, 0)
-PremiumBtn.BackgroundColor3 = Settings.UIColor
-PremiumBtn.Text = "POPKAHUB PREMIUM (HvH & Key)"
-PremiumBtn.TextColor3 = Color3.fromRGB(10, 10, 15)
-PremiumBtn.Font = Enum.Font.GothamBold
-PremiumBtn.TextSize = 11
-PremiumBtn.Parent = EditionFrame
-Instance.new("UICorner", PremiumBtn).CornerRadius = UDim.new(0, 8)
-table.insert(ThemeElements.Backgrounds, PremiumBtn)
-
--- Окно ввода ключа
-local KeyFrame = Instance.new("Frame")
-KeyFrame.Size = UDim2.new(0, 300, 0, 160)
-KeyFrame.Position = UDim2.new(0.5, -150, 0.5, -80)
-KeyFrame.BackgroundColor3 = Color3.fromRGB(13, 13, 18)
-KeyFrame.BorderSizePixel = 0
-KeyFrame.Visible = false
-KeyFrame.Active = true
-KeyFrame.Draggable = true
-KeyFrame.Parent = ScreenGui
-Instance.new("UICorner", KeyFrame).CornerRadius = UDim.new(0, 12)
-
-local KeyStroke = Instance.new("UIStroke")
-KeyStroke.Color = Settings.UIColor
-KeyStroke.Thickness = 1.5
-KeyStroke.Parent = KeyFrame
-table.insert(ThemeElements.Strokes, KeyStroke)
-
-local KeyTitle = Instance.new("TextLabel")
-KeyTitle.Size = UDim2.new(1, 0, 0, 40)
-KeyTitle.Text = "PREMIUM ACCESS KEY"
-KeyTitle.TextColor3 = Settings.UIColor
-KeyTitle.BackgroundColor3 = Color3.fromRGB(18, 18, 26)
-KeyTitle.Font = Enum.Font.GothamBold
-KeyTitle.TextSize = 13
-KeyTitle.Parent = KeyFrame
-table.insert(ThemeElements.Texts, KeyTitle)
-
-local KeyInput = Instance.new("TextBox")
-KeyInput.Size = UDim2.new(0.8, 0, 0, 35)
-KeyInput.Position = UDim2.new(0.1, 0, 0.35, 0)
-KeyInput.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
-KeyInput.PlaceholderText = "Enter Premium Key..."
-KeyInput.Text = ""
-KeyInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-KeyInput.Font = Enum.Font.Gotham
-KeyInput.TextSize = 12
-KeyInput.Parent = KeyFrame
-Instance.new("UICorner", KeyInput).CornerRadius = UDim.new(0, 8)
-
-local SubmitBtn = Instance.new("TextButton")
-SubmitBtn.Size = UDim2.new(0.8, 0, 0, 30)
-SubmitBtn.Position = UDim2.new(0.1, 0, 0.68, 0)
-SubmitBtn.BackgroundColor3 = Settings.UIColor
-SubmitBtn.Text = "LOGIN"
-SubmitBtn.TextColor3 = Color3.fromRGB(10, 10, 15)
-SubmitBtn.Font = Enum.Font.GothamBold
-SubmitBtn.TextSize = 12
-SubmitBtn.Parent = KeyFrame
-Instance.new("UICorner", SubmitBtn).CornerRadius = UDim.new(0, 8)
-table.insert(ThemeElements.Backgrounds, SubmitBtn)
-
--- Главный фрейм
+-- Главное окно (сразу Visible = true)
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 430, 0, 520)
-MainFrame.Position = UDim2.new(0.5, -215, 0.5, -260)
+MainFrame.Size = UDim2.new(0, 430, 0, 500)
+MainFrame.Position = UDim2.new(0.5, -215, 0.5, -250)
 MainFrame.BackgroundColor3 = Color3.fromRGB(13, 13, 18)
-MainFrame.Visible = false
+MainFrame.Visible = true
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
 MainFrame.Draggable = true
@@ -603,7 +534,7 @@ TitleIcon.Parent = TopBar
 local Title = Instance.new("TextLabel")
 Title.Size = UDim2.new(0, 250, 1, 0)
 Title.Position = UDim2.new(0, 42, 0, 0)
-Title.Text = "POPKAHUB  ✦  RELEASE"
+Title.Text = "POPKAHUB  ✦  FULL UNLOCKED"
 Title.TextColor3 = Settings.UIColor
 Title.BackgroundTransparency = 1
 Title.TextSize = 13
@@ -616,7 +547,7 @@ local StatusBadge = Instance.new("TextLabel")
 StatusBadge.Size = UDim2.new(0, 60, 0, 20)
 StatusBadge.Position = UDim2.new(1, -70, 0.5, -10)
 StatusBadge.BackgroundColor3 = Color3.fromRGB(25, 30, 40)
-StatusBadge.Text = "ACTIVE"
+StatusBadge.Text = "V2.6"
 StatusBadge.TextColor3 = Settings.UIColor
 StatusBadge.Font = Enum.Font.GothamBold
 StatusBadge.TextSize = 9
@@ -625,9 +556,7 @@ Instance.new("UICorner", StatusBadge).CornerRadius = UDim.new(0, 6)
 table.insert(ThemeElements.Texts, StatusBadge)
 
 local function ToggleMenu()
-    if EditionFrame.Visible == false and KeyFrame.Visible == false then
-        MainFrame.Visible = not MainFrame.Visible
-    end
+    MainFrame.Visible = not MainFrame.Visible
 end
 
 ToggleButton.MouseButton1Click:Connect(ToggleMenu)
@@ -643,7 +572,7 @@ local TabBar = Instance.new("ScrollingFrame")
 TabBar.Size = UDim2.new(1, -20, 0, 36)
 TabBar.Position = UDim2.new(0, 10, 0, 48)
 TabBar.BackgroundTransparency = 1
-TabBar.CanvasSize = UDim2.new(0, 600, 0, 0)
+TabBar.CanvasSize = UDim2.new(0, 635, 0, 0)
 TabBar.ScrollBarThickness = 0
 TabBar.Parent = MainFrame
 
@@ -670,7 +599,7 @@ local function CreateTab(tabName)
     Page.Size = UDim2.new(1, -20, 1, -98)
     Page.Position = UDim2.new(0, 10, 0, 90)
     Page.BackgroundTransparency = 1
-    Page.CanvasSize = UDim2.new(0, 0, 0, 1100)
+    Page.CanvasSize = UDim2.new(0, 0, 0, 1150)
     Page.ScrollBarThickness = 3
     Page.ScrollBarImageColor3 = Settings.UIColor
     Page.Visible = false
@@ -915,8 +844,7 @@ end
 
 local function CreateColorPresets(parent, name, settingKey)
     local Frame = Instance.new("Frame")
-    local rowCount = IsPremium and 2 or 1
-    Frame.Size = UDim2.new(1, 0, 0, rowCount == 2 and 80 or 52)
+    Frame.Size = UDim2.new(1, 0, 0, 80)
     Frame.BackgroundColor3 = Color3.fromRGB(20, 20, 28)
     Frame.Parent = parent
     Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 8)
@@ -939,14 +867,7 @@ local function CreateColorPresets(parent, name, settingKey)
         Color3.fromRGB(50, 255, 50), Color3.fromRGB(255, 20, 147), Color3.fromRGB(255, 215, 0)
     }
 
-    local LimitedColors = {
-        Color3.fromRGB(0, 255, 170), Color3.fromRGB(255, 50, 50),
-        Color3.fromRGB(50, 150, 255), Color3.fromRGB(255, 220, 50)
-    }
-
-    local Colors = IsPremium and FullColors or LimitedColors
-
-    for i, col in ipairs(Colors) do
+    for i, col in ipairs(FullColors) do
         local row = math.floor((i - 1) / 6)
         local colIdx = (i - 1) % 6
         local btn = Instance.new("TextButton")
@@ -964,14 +885,8 @@ local function CreateColorPresets(parent, name, settingKey)
     end
 end
 
--- Постройка меню
+-- Сборка всего интерфейса сразу без ограничений
 local function BuildMenuUI()
-    for _, page in pairs(Pages) do
-        for _, child in ipairs(page:GetChildren()) do
-            if not child:IsA("UIListLayout") then child:Destroy() end
-        end
-    end
-
     -- Combat Page
     local AimSub = CreateExpandableSection(CombatPage, "Camera Aimbot Master", "Aimbot")
     CreateToggle(AimSub, "Wall Check (Obstacle Detection)", "AimbotWallCheck")
@@ -981,32 +896,19 @@ local function BuildMenuUI()
     CreateSlider(AimSub, "FOV Radius", "AimbotFOV", 20, 500, 5)
     CreateSlider(AimSub, "Max Distance", "AimbotDistance", 50, 2500, 50)
 
-    -- Separate Triggerbot Section
     local TriggerSub = CreateExpandableSection(CombatPage, "Auto Triggerbot Master", "Triggerbot")
     CreateSlider(TriggerSub, "Triggerbot Shot Delay (sec)", "TriggerbotDelay", 0.01, 0.5, 0.01)
 
-    -- HvH / Premium Features Section
-    if IsPremium then
-        local RageSub = CreateExpandableSection(HvHPage, "Ragebot & Silent Aim (HvH)", "Ragebot")
-        CreateToggle(RageSub, "Silent Aim (Metatable Hook)", "SilentAim")
-        
-        local AntiAimSub = CreateExpandableSection(HvHPage, "Anti-Aim / Spinbot Desync", "AntiAim")
-        CreateSlider(AntiAimSub, "Spinbot Velocity Speed", "SpinSpeed", 5, 100, 5)
+    CreateToggle(CombatPage, "Universal Working No Recoil & Spread", "NoRecoil")
 
-        CreateToggle(CombatPage, "Universal Working No Recoil & Spread", "NoRecoil")
-    else
-        local InfoLbl = Instance.new("TextLabel")
-        InfoLbl.Size = UDim2.new(1, 0, 0, 60)
-        InfoLbl.BackgroundColor3 = Color3.fromRGB(22, 22, 30)
-        InfoLbl.Text = "🔒 HvH, Ragebot, Silent Aim, No Recoil, Fly & SpeedHack >30\nare locked in Release Edition. Unlock with Premium Key!"
-        InfoLbl.TextColor3 = Color3.fromRGB(255, 180, 80)
-        InfoLbl.Font = Enum.Font.GothamBold
-        InfoLbl.TextSize = 10
-        InfoLbl.Parent = HvHPage
-        Instance.new("UICorner", InfoLbl).CornerRadius = UDim.new(0, 8)
-    end
+    -- HvH / Rage Page
+    local RageSub = CreateExpandableSection(HvHPage, "Ragebot & Silent Aim (HvH)", "Ragebot")
+    CreateToggle(RageSub, "Silent Aim (Metatable Hook)", "SilentAim")
+    
+    local AntiAimSub = CreateExpandableSection(HvHPage, "Anti-Aim / Spinbot Desync", "AntiAim")
+    CreateSlider(AntiAimSub, "Spinbot Velocity Speed", "SpinSpeed", 5, 100, 5)
 
-    -- Auxiliary Page
+    -- Auxiliary Page (Vagrant Survival Utilities)
     local HealSub = CreateExpandableSection(AuxiliaryPage, "Vagrant Auto Healing System", "AutoHeal")
     CreateSlider(HealSub, "Auto Heal HP Threshold", "AutoHealThreshold", 10, 90, 5)
     CreateToggle(AuxiliaryPage, "Auto Eat Food & Consumables", "AutoEat")
@@ -1017,14 +919,14 @@ local function BuildMenuUI()
     CreateToggle(AuxiliaryPage, "Proximity Enemy Warning Alert", "EnemyAlert")
 
     -- Movement Page
-    if IsPremium then
-        local FlySub = CreateExpandableSection(MovementPage, "Smooth Physics CFrame Fly", "Fly")
-        CreateSlider(FlySub, "Fly Speed", "FlySpeed", 1, 20, 1)
-        CreateToggle(FlySub, "Noclip (Phase Walls)", "Noclip")
+    local FlySub = CreateExpandableSection(MovementPage, "Smooth Physics CFrame Fly", "Fly", function(state)
+        MobileFlyFrame.Visible = state
+    end)
+    CreateSlider(FlySub, "Fly Speed", "FlySpeed", 1, 20, 1)
+    CreateToggle(FlySub, "Noclip (Phase Walls)", "Noclip")
 
-        local SpeedSub = CreateExpandableSection(MovementPage, "Speed Hack >30 (Anti-Kick Bypass)", "SpeedHack")
-        CreateSlider(SpeedSub, "Custom Speed (Up to 60)", "CustomSpeed", 20, 60, 1)
-    end
+    local SpeedSub = CreateExpandableSection(MovementPage, "Speed Hack >30 (Anti-Kick Bypass)", "SpeedHack")
+    CreateSlider(SpeedSub, "Custom Speed (Up to 60)", "CustomSpeed", 20, 60, 1)
     CreateToggle(MovementPage, "Infinite Jump", "InfJump")
 
     -- Visual Page
@@ -1033,7 +935,7 @@ local function BuildMenuUI()
     CreateToggle(CosmeticSub, "Transparent Visual Wings (Detailed)", "TransparentWings")
 
     local ESPSub = CreateExpandableSection(VisualPage, "Player ESP Master System", "ESP")
-    CreateToggle(ESPSub, "Show PopkaHub User Status & Edition", "ESPUserTag")
+    CreateToggle(ESPSub, "Show PopkaHub User Status", "ESPUserTag")
     CreateToggle(ESPSub, "Show Held Weapon (Vagrant Survival)", "ESPWeapon")
     CreateToggle(ESPSub, "2D Bounding Box ESP", "ESPBox")
     CreateToggle(ESPSub, "Health Bar Overlay", "ESPHealthBar")
@@ -1041,14 +943,12 @@ local function BuildMenuUI()
     CreateToggle(ESPSub, "Glow Highlight (Chams)", "ESPGlow")
     CreateToggle(ESPSub, "Bottom Snapline Tracers", "ESPTracerLines")
     CreateToggle(ESPSub, "Chroma Rainbow ESP Colors", "RainbowESP")
+    CreateSlider(ESPSub, "Render Distance", "ESPDistance", 100, 5000, 50)
+    CreateColorPresets(ESPSub, "ESP Base Accent Color", "ESPColor")
 
     local VagrantSub = CreateExpandableSection(VisualPage, "Vagrant Objects & World ESP", "ESPItem")
     CreateToggle(VagrantSub, "Vagrant Wild Animals & Mutants ESP", "ESPNPC")
     CreateToggle(VagrantSub, "Vagrant Ores & Resource ESP", "ESPResource")
-
-    local maxEspDist = IsPremium and 5000 or 800
-    CreateSlider(ESPSub, "Render Distance", "ESPDistance", 100, maxEspDist, 50)
-    CreateColorPresets(ESPSub, "ESP Base Accent Color", "ESPColor")
 
     local VisualsSub = CreateExpandableSection(VisualPage, "Custom Visual Crosshair & FOV", "CustomCrosshair")
     CreateColorPresets(VisualsSub, "Crosshair Accent Color", "CrosshairColor")
@@ -1085,48 +985,12 @@ local function BuildMenuUI()
 
     -- Settings Page
     CreateToggle(SettingPage, "Anti-AFK Disconnect Protection", "AntiAFK")
-    if IsPremium then
-        CreateToggle(SettingPage, "Rainbow Theme Animation", "RainbowUI")
-    end
+    CreateToggle(SettingPage, "Rainbow Theme Animation", "RainbowUI")
     CreateColorPresets(SettingPage, "UI Accent Theme Color", "UIColor")
     CreateColorPresets(SettingPage, "Aimbot FOV Circle Color", "FOVColor")
 end
 
--- Выбор PopkaHub Release
-ReleaseBtn.MouseButton1Click:Connect(function()
-    IsPremium = false
-    Settings.WalkSpeed = 16
-    Settings.SpeedHack = false
-    Settings.Fly = false
-    Settings.SilentAim = false
-    Settings.Ragebot = false
-    Settings.AntiAim = false
-    Settings.ESPDistance = math.min(Settings.ESPDistance, 800)
-    Title.Text = "POPKAHUB  ✦  RELEASE"
-    EditionFrame.Visible = false
-    MainFrame.Visible = true
-    BuildMenuUI()
-end)
-
--- Выбор PopkaHub Premium
-PremiumBtn.MouseButton1Click:Connect(function()
-    EditionFrame.Visible = false
-    KeyFrame.Visible = true
-end)
-
--- Проверка ключа Premium
-SubmitBtn.MouseButton1Click:Connect(function()
-    if KeyInput.Text == PremiumKey then
-        IsPremium = true
-        Title.Text = "POPKAHUB  ✦  PREMIUM"
-        KeyFrame.Visible = false
-        MainFrame.Visible = true
-        BuildMenuUI()
-    else
-        KeyInput.Text = ""
-        KeyInput.PlaceholderText = "WRONG PREMIUM KEY!"
-    end
-end)
+BuildMenuUI()
 
 -- Вкладка Change Log
 local function AddChangelogItem(ver, date, items)
@@ -1162,11 +1026,11 @@ local function AddChangelogItem(ver, date, items)
     end
 end
 
-AddChangelogItem("2.5", "September 2026", {
-    "Fixed Silent Aim hook metatable error and crash issue",
-    "Reworked SpeedHack to use deltaTime with step limit to bypass Anti-Kick",
-    "Restored stable character walking and jumping speed logic",
-    "Enhanced auto-loot and proximity prompt speed"
+AddChangelogItem("2.6", "December 2026", {
+    "Removed Key System and Free/Premium edition split",
+    "Unlocked all HvH, Silent Aim, Fly, SpeedHack and Visuals",
+    "Added touch UP/DOWN buttons for Mobile/Tablet Fly control",
+    "Optimized Vagrant Survival world loot/ore ESP scan rate"
 })
 
 -- Конфиги
@@ -1269,6 +1133,7 @@ local function RefreshConfigs()
                                     end
                                 end 
                             end
+                            MobileFlyFrame.Visible = Settings.Fly
                             UpdateUIColors()
                         end
                     end
@@ -1291,7 +1156,7 @@ CreateCfgBtn.MouseButton1Click:Connect(function()
         local saveTable = {}
         for k, v in pairs(Settings) do
             if typeof(v) == "Color3" then
-                saveTable[k] = {R = v.R, G = v.B, B = v.B}
+                saveTable[k] = {R = v.R, G = v.G, B = v.B}
             else
                 saveTable[k] = v
             end
@@ -1303,9 +1168,14 @@ CreateCfgBtn.MouseButton1Click:Connect(function()
 end)
 RefreshConfigs()
 
--- FLY & MOVEMENT SYSTEM
+-- FLY & MOVEMENT SYSTEM (клавиатура + сенсорные кнопки + стик ходьбы)
 local flyKeys = {f = 0, b = 0, l = 0, r = 0, u = 0, d = 0}
 local flyBV, flyBG
+
+FlyUpBtn.MouseButton1Down:Connect(function() flyKeys.u = 1 end)
+FlyUpBtn.MouseButton1Up:Connect(function() flyKeys.u = 0 end)
+FlyDownBtn.MouseButton1Down:Connect(function() flyKeys.d = -1 end)
+FlyDownBtn.MouseButton1Up:Connect(function() flyKeys.d = 0 end)
 
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
@@ -1339,7 +1209,7 @@ end
 -- Fast Proximity Prompt
 ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt)
     if Settings.FastPrompt then
-        fireproximityprompt(prompt)
+        pcall(fireproximityprompt, prompt)
     end
 end)
 
@@ -1379,155 +1249,155 @@ local function GetVagrantWeapon(char)
     return "Bare Hands"
 end
 
--- Vagrant Caches
+-- Оптимизированный Vagrant ESP для лута, ресурсов и животных (не грузит FPS)
 local ItemCache, ResourceCache, NPCCache = {}, {}, {}
 
-local function UpdateVagrantItemESP(localHRP)
-    if not Settings.ESPItem and not Settings.AutoLoot then
-        for _, gui in pairs(ItemCache) do gui:Destroy() end
-        table.clear(ItemCache)
-        return
-    end
+task.spawn(function()
+    while task.wait(0.8) do
+        local localChar = LocalPlayer.Character
+        local localHRP = localChar and localChar:FindFirstChild("HumanoidRootPart")
 
-    for _, v in ipairs(workspace:GetDescendants()) do
-        local nameLower = v.Name:lower()
-        if (v:IsA("Model") or v:IsA("BasePart")) and (nameLower:find("crate") or nameLower:find("chest") or nameLower:find("dropped") or nameLower:find("supply") or nameLower:find("item")) then
-            local part = v:IsA("BasePart") and v or (v:FindFirstChild("Handle") or v.PrimaryPart or v:FindFirstChildOfClass("BasePart"))
-            if part and localHRP then
-                local dist = math.floor((localHRP.Position - part.Position).Magnitude)
-                
-                if Settings.AutoLoot and dist <= 14 then
-                    local prompt = v:FindFirstChildOfClass("ProximityPrompt") or part:FindFirstChildOfClass("ProximityPrompt")
-                    if prompt then fireproximityprompt(prompt) end
+        -- 1. Лут и ящики
+        if not Settings.ESPItem and not Settings.AutoLoot then
+            for obj, gui in pairs(ItemCache) do gui:Destroy() end
+            table.clear(ItemCache)
+        elseif localHRP then
+            for _, v in ipairs(workspace:GetDescendants()) do
+                local nameLower = v.Name:lower()
+                if (v:IsA("Model") or v:IsA("BasePart")) and (nameLower:find("crate") or nameLower:find("chest") or nameLower:find("dropped") or nameLower:find("supply") or nameLower:find("item") or nameLower:find("barrel") or nameLower:find("bag") or nameLower:find("loot")) then
+                    local part = v:IsA("BasePart") and v or (v:FindFirstChild("Handle") or v.PrimaryPart or v:FindFirstChildOfClass("BasePart"))
+                    if part then
+                        local dist = math.floor((localHRP.Position - part.Position).Magnitude)
+                        if Settings.AutoLoot and dist <= 15 then
+                            local prompt = v:FindFirstChildOfClass("ProximityPrompt") or part:FindFirstChildOfClass("ProximityPrompt")
+                            if prompt then pcall(fireproximityprompt, prompt) end
+                        end
+
+                        if Settings.ESPItem and dist <= Settings.ESPDistance then
+                            if not ItemCache[v] then
+                                local gui = Instance.new("BillboardGui")
+                                gui.Name = "PopkaItemESP"
+                                gui.AlwaysOnTop = true
+                                gui.Size = UDim2.new(0, 150, 0, 30)
+                                gui.StudsOffset = Vector3.new(0, 1.5, 0)
+                                gui.Adornee = part
+
+                                local txt = Instance.new("TextLabel")
+                                txt.Size = UDim2.new(1, 0, 1, 0)
+                                txt.BackgroundTransparency = 1
+                                txt.TextColor3 = Color3.fromRGB(255, 215, 0)
+                                txt.TextStrokeTransparency = 0.3
+                                txt.TextSize = 9
+                                txt.Font = Enum.Font.GothamBold
+                                txt.Parent = gui
+                                gui.Parent = part
+                                ItemCache[v] = gui
+                            end
+                            local label = ItemCache[v]:FindFirstChildOfClass("TextLabel")
+                            if label then
+                                label.Text = string.format("📦 %s [%dm]", v.Name, dist)
+                            end
+                        elseif ItemCache[v] then
+                            ItemCache[v]:Destroy()
+                            ItemCache[v] = nil
+                        end
+                    end
                 end
+            end
+        end
 
-                if Settings.ESPItem and dist <= Settings.ESPDistance then
-                    if not ItemCache[v] then
-                        local gui = Instance.new("BillboardGui")
-                        gui.Name = "PopkaItemESP"
-                        gui.AlwaysOnTop = true
-                        gui.Size = UDim2.new(0, 150, 0, 30)
-                        gui.StudsOffset = Vector3.new(0, 1.5, 0)
-                        gui.Adornee = part
+        -- 2. Ресурсы и руды
+        if not Settings.ESPResource then
+            for obj, gui in pairs(ResourceCache) do gui:Destroy() end
+            table.clear(ResourceCache)
+        elseif localHRP then
+            for _, v in ipairs(workspace:GetDescendants()) do
+                local nameLower = v.Name:lower()
+                if (v:IsA("Model") or v:IsA("BasePart")) and (nameLower:find("ore") or nameLower:find("rock") or nameLower:find("stone") or nameLower:find("iron") or nameLower:find("metal") or nameLower:find("sulfur") or nameLower:find("scrap") or nameLower:find("node") or nameLower:find("hemp") or nameLower:find("wood")) then
+                    local part = v:IsA("BasePart") and v or (v.PrimaryPart or v:FindFirstChildOfClass("BasePart"))
+                    if part then
+                        local dist = math.floor((localHRP.Position - part.Position).Magnitude)
+                        if dist <= Settings.ESPDistance then
+                            if not ResourceCache[v] then
+                                local gui = Instance.new("BillboardGui")
+                                gui.Name = "PopkaResESP"
+                                gui.AlwaysOnTop = true
+                                gui.Size = UDim2.new(0, 150, 0, 30)
+                                gui.StudsOffset = Vector3.new(0, 1.5, 0)
+                                gui.Adornee = part
 
-                        local txt = Instance.new("TextLabel")
-                        txt.Size = UDim2.new(1, 0, 1, 0)
-                        txt.BackgroundTransparency = 1
-                        txt.TextColor3 = Color3.fromRGB(255, 215, 0)
-                        txt.TextStrokeTransparency = 0.3
-                        txt.TextSize = 9
-                        txt.Font = Enum.Font.GothamBold
-                        txt.Parent = gui
-                        gui.Parent = part
-                        ItemCache[v] = gui
+                                local txt = Instance.new("TextLabel")
+                                txt.Size = UDim2.new(1, 0, 1, 0)
+                                txt.BackgroundTransparency = 1
+                                txt.TextColor3 = Color3.fromRGB(80, 220, 255)
+                                txt.TextStrokeTransparency = 0.3
+                                txt.TextSize = 9
+                                txt.Font = Enum.Font.GothamBold
+                                txt.Parent = gui
+                                gui.Parent = part
+                                ResourceCache[v] = gui
+                            end
+                            local label = ResourceCache[v]:FindFirstChildOfClass("TextLabel")
+                            if label then
+                                label.Text = string.format("⛏️ %s [%dm]", v.Name, dist)
+                            end
+                        elseif ResourceCache[v] then
+                            ResourceCache[v]:Destroy()
+                            ResourceCache[v] = nil
+                        end
                     end
+                end
+            end
+        end
 
-                    local label = ItemCache[v]:FindFirstChildOfClass("TextLabel")
-                    if label then
-                        label.Text = string.format("📦 %s [%dm]", v.Name, dist)
+        -- 3. Животные и мутанты
+        if not Settings.ESPNPC then
+            for obj, gui in pairs(NPCCache) do gui:Destroy() end
+            table.clear(NPCCache)
+        elseif localHRP then
+            for _, model in ipairs(workspace:GetDescendants()) do
+                if model:IsA("Model") and model ~= localChar and not Players:GetPlayerFromCharacter(model) then
+                    local hum = model:FindFirstChildOfClass("Humanoid")
+                    local hrp = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
+                    if hum and hrp and hum.Health > 0 then
+                        local dist = math.floor((localHRP.Position - hrp.Position).Magnitude)
+                        if dist <= Settings.ESPDistance then
+                            if not NPCCache[model] then
+                                local gui = Instance.new("BillboardGui")
+                                gui.Name = "PopkaNPCESP"
+                                gui.AlwaysOnTop = true
+                                gui.Size = UDim2.new(0, 150, 0, 30)
+                                gui.StudsOffset = Vector3.new(0, 2.5, 0)
+                                gui.Adornee = hrp
+
+                                local txt = Instance.new("TextLabel")
+                                txt.Size = UDim2.new(1, 0, 1, 0)
+                                txt.BackgroundTransparency = 1
+                                txt.TextColor3 = Color3.fromRGB(255, 80, 80)
+                                txt.TextStrokeTransparency = 0.3
+                                txt.TextSize = 9
+                                txt.Font = Enum.Font.GothamBold
+                                txt.Parent = gui
+                                gui.Parent = model
+                                NPCCache[model] = gui
+                            end
+                            local label = NPCCache[model]:FindFirstChildOfClass("TextLabel")
+                            if label then
+                                label.Text = string.format("🐾 %s [HP:%d | %dm]", model.Name, math.floor(hum.Health), dist)
+                            end
+                        elseif NPCCache[model] then
+                            NPCCache[model]:Destroy()
+                            NPCCache[model] = nil
+                        end
+                    elseif NPCCache[model] then
+                        NPCCache[model]:Destroy()
+                        NPCCache[model] = nil
                     end
-                elseif ItemCache[v] then
-                    ItemCache[v]:Destroy()
-                    ItemCache[v] = nil
                 end
             end
         end
     end
-end
-
-local function UpdateVagrantResourceESP(localHRP)
-    if not Settings.ESPResource then
-        for _, gui in pairs(ResourceCache) do gui:Destroy() end
-        table.clear(ResourceCache)
-        return
-    end
-
-    for _, v in ipairs(workspace:GetDescendants()) do
-        local nameLower = v.Name:lower()
-        if (v:IsA("Model") or v:IsA("BasePart")) and (nameLower:find("ore") or nameLower:find("rock") or nameLower:find("stone") or nameLower:find("iron") or nameLower:find("sulfur") or nameLower:find("scrap") or nameLower:find("tree")) then
-            local part = v:IsA("BasePart") and v or (v.PrimaryPart or v:FindFirstChildOfClass("BasePart"))
-            if part and localHRP then
-                local dist = math.floor((localHRP.Position - part.Position).Magnitude)
-                if dist <= Settings.ESPDistance then
-                    if not ResourceCache[v] then
-                        local gui = Instance.new("BillboardGui")
-                        gui.Name = "PopkaResESP"
-                        gui.AlwaysOnTop = true
-                        gui.Size = UDim2.new(0, 150, 0, 30)
-                        gui.StudsOffset = Vector3.new(0, 1.5, 0)
-                        gui.Adornee = part
-
-                        local txt = Instance.new("TextLabel")
-                        txt.Size = UDim2.new(1, 0, 1, 0)
-                        txt.BackgroundTransparency = 1
-                        txt.TextColor3 = Color3.fromRGB(80, 220, 255)
-                        txt.TextStrokeTransparency = 0.3
-                        txt.TextSize = 9
-                        txt.Font = Enum.Font.GothamBold
-                        txt.Parent = gui
-                        gui.Parent = part
-                        ResourceCache[v] = gui
-                    end
-
-                    local label = ResourceCache[v]:FindFirstChildOfClass("TextLabel")
-                    if label then
-                        label.Text = string.format("⛏️ %s [%dm]", v.Name, dist)
-                    end
-                elseif ResourceCache[v] then
-                    ResourceCache[v]:Destroy()
-                    ResourceCache[v] = nil
-                end
-            end
-        end
-    end
-end
-
-local function UpdateVagrantNPCESP(localHRP)
-    if not Settings.ESPNPC then
-        for _, gui in pairs(NPCCache) do gui:Destroy() end
-        table.clear(NPCCache)
-        return
-    end
-
-    for _, model in ipairs(workspace:GetChildren()) do
-        if model:IsA("Model") and model ~= LocalPlayer.Character and not Players:GetPlayerFromCharacter(model) then
-            local hum = model:FindFirstChildOfClass("Humanoid")
-            local hrp = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart or model:FindFirstChild("Head")
-            if hum and hrp and hum.Health > 0 and localHRP then
-                local dist = math.floor((localHRP.Position - hrp.Position).Magnitude)
-                if dist <= Settings.ESPDistance then
-                    if not NPCCache[model] then
-                        local gui = Instance.new("BillboardGui")
-                        gui.Name = "PopkaNPCESP"
-                        gui.AlwaysOnTop = true
-                        gui.Size = UDim2.new(0, 150, 0, 30)
-                        gui.StudsOffset = Vector3.new(0, 2.5, 0)
-                        gui.Adornee = hrp
-
-                        local txt = Instance.new("TextLabel")
-                        txt.Size = UDim2.new(1, 0, 1, 0)
-                        txt.BackgroundTransparency = 1
-                        txt.TextColor3 = Color3.fromRGB(255, 80, 80)
-                        txt.TextStrokeTransparency = 0.3
-                        txt.TextSize = 9
-                        txt.Font = Enum.Font.GothamBold
-                        txt.Parent = gui
-                        gui.Parent = model
-                        NPCCache[model] = gui
-                    end
-
-                    local label = NPCCache[model]:FindFirstChildOfClass("TextLabel")
-                    if label then
-                        label.Text = string.format("🐾 %s [HP:%d | %dm]", model.Name, math.floor(hum.Health), dist)
-                    end
-                elseif NPCCache[model] then
-                    NPCCache[model]:Destroy()
-                    NPCCache[model] = nil
-                end
-            end
-        end
-    end
-end
+end)
 
 -- SEPARATE TRIGGERBOT LOOP
 local triggerbotActive = false
@@ -1569,7 +1439,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
     local hum = localChar and localChar:FindFirstChildOfClass("Humanoid")
 
     -- Anti-Aim / Spinbot
-    if IsPremium and Settings.AntiAim and localHRP and hum then
+    if Settings.AntiAim and localHRP and hum then
         hum.AutoRotate = false
         if Settings.AntiAimMode == "Spinbot" then
             localHRP.CFrame = CFrame.new(localHRP.Position) * CFrame.Angles(0, math.rad((tick() * Settings.SpinSpeed * 50) % 360), 0)
@@ -1578,8 +1448,8 @@ RunService.RenderStepped:Connect(function(deltaTime)
         hum.AutoRotate = true
     end
 
-    -- Physics Fly Bypass
-    if IsPremium and Settings.Fly and localHRP and hum then
+    -- Physics Fly Bypass (Работает и с клавиатуры, и с мобильного джойстика + UP/DN кнопок)
+    if Settings.Fly and localHRP and hum then
         if not flyBV then
             flyBV = Instance.new("BodyVelocity")
             flyBV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
@@ -1603,8 +1473,16 @@ RunService.RenderStepped:Connect(function(deltaTime)
         if flyKeys.u == 1 then moveDir = moveDir + Vector3.new(0, 1, 0) end
         if flyKeys.d == -1 then moveDir = moveDir - Vector3.new(0, 1, 0) end
 
+        -- Поддержка экранного джойстика на планшете/телефоне
+        if hum.MoveDirection.Magnitude > 0 and moveDir.Magnitude == 0 then
+            local flatLook = Vector3.new(camCF.LookVector.X, 0, camCF.LookVector.Z)
+            local forwardDot = flatLook.Magnitude > 0 and hum.MoveDirection:Dot(flatLook.Unit) or 0
+            local rightDot = hum.MoveDirection:Dot(camCF.RightVector)
+            moveDir = (camCF.LookVector * forwardDot) + (camCF.RightVector * rightDot)
+        end
+
         if moveDir.Magnitude > 0 then
-            flyBV.Velocity = moveDir.Unit * (Settings.FlySpeed * 10)
+            flyBV.Velocity = moveDir.Unit * (Settings.FlySpeed * 12)
         else
             flyBV.Velocity = Vector3.zero
         end
@@ -1614,21 +1492,21 @@ RunService.RenderStepped:Connect(function(deltaTime)
     end
 
     -- Noclip
-    if IsPremium and (Settings.Noclip or (Settings.Fly and IsPremium)) and localChar then
+    if (Settings.Noclip or Settings.Fly) and localChar then
         for _, part in ipairs(localChar:GetDescendants()) do
             if part:IsA("BasePart") then part.CanCollide = false end
         end
     end
 
-    -- SpeedHack Anti-Kick / Anti-Cheat Bypass (Дельта-тайм и плавная смена CFrame)
-    if IsPremium and Settings.SpeedHack and localHRP and hum and hum.MoveDirection.Magnitude > 0 then
+    -- SpeedHack Anti-Kick Bypass
+    if Settings.SpeedHack and localHRP and hum and hum.MoveDirection.Magnitude > 0 then
         local deltaFactor = math.clamp(deltaTime, 0.001, 0.05)
         local extraSpeed = math.clamp(Settings.CustomSpeed - 16, 0, 45)
         local step = hum.MoveDirection * (extraSpeed * deltaFactor)
         localHRP.CFrame = localHRP.CFrame + step
     end
 
-    if IsPremium and Settings.RainbowUI then
+    if Settings.RainbowUI then
         hue = (hue + 0.005) % 1
         Settings.UIColor = Color3.fromHSV(hue, 0.8, 1)
         UpdateUIColors()
@@ -1646,10 +1524,6 @@ RunService.RenderStepped:Connect(function(deltaTime)
         ApplyCharacterCosmetics(localChar)
         RenderProceduralWings(localChar, rainbowColor)
     end
-
-    UpdateVagrantItemESP(localHRP)
-    UpdateVagrantResourceESP(localHRP)
-    UpdateVagrantNPCESP(localHRP)
 
     -- Radar Warning
     if Settings.EnemyAlert and localHRP then
@@ -1706,7 +1580,7 @@ RunService.RenderStepped:Connect(function(deltaTime)
     end
 
     -- Camera Aimbot & Ragebot
-    if Settings.Aimbot or (IsPremium and Settings.Ragebot) then
+    if Settings.Aimbot or Settings.Ragebot then
         local closest = GetClosestTarget(Settings.AimbotFOV)
         if closest then
             local targetCFrame = CFrame.new(Camera.CFrame.Position, closest.Position)
@@ -1864,7 +1738,7 @@ end)
 -- No Recoil Loop
 task.spawn(function()
     while task.wait(0.05) do
-        if IsPremium and Settings.NoRecoil and LocalPlayer.Character then
+        if Settings.NoRecoil and LocalPlayer.Character then
             local tool = LocalPlayer.Character:FindFirstChildOfClass("Tool")
             if tool then
                 for _, v in ipairs(tool:GetDescendants()) do
@@ -1937,7 +1811,7 @@ task.spawn(function()
                 if backpack then
                     for _, item in ipairs(backpack:GetChildren()) do
                         local name = item.Name:lower()
-                        if item:IsA("Tool") and (name:find("apple") or name:find("water") or name:find("meat") or name:find("canned") or name:find("food") or name:find("drink")) then
+                        if item:IsA("Tool") and (name:find("apple") or name:find("water") or name:find("meat") or name:find("canned") or name:find("food") or name:find("drink") or name:find("berry") or name:find("mushroom")) then
                             hum:EquipTool(item)
                             task.wait(0.2)
                             item:Activate()
